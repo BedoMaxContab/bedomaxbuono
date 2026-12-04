@@ -75,9 +75,12 @@ textarea{padding:10px 12px;min-height:130px;resize:vertical}
 <div class="card">
 <div class="lab">Primo accesso</div>
 <div>Inquadra il codice QR che ti dà l'ufficio. Si fa una volta sola.</div>
-<label class="add">Fotografa il QR<input type="file" id="qrFile" accept="image/*" capture="environment"></label>
+<button type="button" class="big" id="qrVivo">Inquadra il QR</button>
+<video id="qrVideo" playsinline muted hidden style="width:100%;border-radius:10px;background:#000"></video>
+<div class="mut" id="qrStato" role="status"></div>
+<label class="add">Non lo legge? Scatta una foto al QR<input type="file" id="qrFile" accept="image/*" capture="environment"></label>
 <label>Oppure incolla qui il codice di accesso<input type="text" id="qrTesto" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-<button type="button" class="big" id="qrOk">Entra</button>
+<button type="button" class="sec" id="qrOk">Entra col codice incollato</button>
 <div class="err" id="accErr" role="alert" hidden></div>
 </div>
 </div>
@@ -152,7 +155,9 @@ textarea{padding:10px 12px;min-height:130px;resize:vertical}
    - stesso accesso di BedoMaxTecnico (QR "BMCLOUD1|nome|email|password"): se il telefono l'ha gia', entra da solo
    - senza campo: elenco, bozze e foto restano nel telefono; l'invio parte da solo quando torna la linea
    ===================================================================== */
-const VERSIONE = '0.1.0';
+const VERSIONE = '0.1.1';
+// 0.1.1 (04/12/2026, BEDO "inquadro il QR ma non succede nulla"): primo accesso con la fotocamera dal vivo (si inquadra e basta),
+// scritta di stato mentre legge, foto come riserva (letta anche rimpicciolita).
 // 0.1.0 (04/12/2026, BEDO): prima versione. Niente firma del cliente; foto senza limite; storico interventi;
 // pagamento: se incassa, ricevuta fiscale (numero) oppure dati per la fattura; "cosa hai fatto" anche a voce.
 const SUPA = 'https://zpusxsxwccekpkaallou.supabase.co', SUPA_PUB = 'sb_publishable_XdJXou9uRqtTwVOYPnQXIQ_kPAmmIwy';
@@ -414,21 +419,61 @@ function leggiCodice(t) {
 }
 async function entra(testo) {
   const E = $('accErr'), c = leggiCodice(testo);
-  if (!c) { E.textContent = 'Codice non valido: serve il QR dei telefoni dato dall\'ufficio.'; E.hidden = false; return; }
+  if (!c) { qrStato(''); E.textContent = 'Questo non è il QR dei telefoni: serve quello dato dall\'ufficio (comincia con BMCLOUD1).'; E.hidden = false; return; }
   cfg = c; mem.set('sess', null);
-  try { await sbToken(true); } catch (e) { cfg = null; E.textContent = navigator.onLine ? 'Accesso rifiutato: chiedi all\'ufficio un nuovo QR.' : 'Serve la linea per il primo accesso.'; E.hidden = false; return; }
+  try { await sbToken(true); } catch (e) { cfg = null; qrStato(''); E.textContent = navigator.onLine ? 'Accesso rifiutato: questo QR non vale più, ne serve uno nuovo dall\'ufficio.' : 'Serve la linea per il primo accesso.'; E.hidden = false; return; }
   mem.set('cfg', cfg); E.hidden = true; $('qrTesto').value = ''; mostra('lista'); scarica();
 }
 $('qrOk').onclick = () => entra($('qrTesto').value);
-$('qrFile').addEventListener('change', async e => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return; const E = $('accErr');
+let motore = null;
+function preparaMotore() {
+  if (!motore) motore = fetch('zxing_reader.wasm').then(r => { if (!r.ok) throw new Error('motore HTTP ' + r.status); return r.arrayBuffer(); })
+    .then(buf => ZXingWASM.prepareZXingModule({overrides: {wasmBinary: buf}, fireImmediately: true})).catch(e => { motore = null; throw e; });
+  return motore;
+}
+const OPZ_QR = {tryHarder: true, formats: ['QRCode'], maxNumberOfSymbols: 2};
+const qrStato = t => { $('qrStato').textContent = t || ''; };
+async function leggiTela(tela) {
+  const g = tela.getContext('2d', {willReadFrequently: true});
+  const ris = (await ZXingWASM.readBarcodes(g.getImageData(0, 0, tela.width, tela.height), OPZ_QR)).filter(r => r.isValid);
+  return ris.length ? ris[0].text : null;
+}
+let flusso = null, giroQr = null;
+function fermaVideo() { clearTimeout(giroQr); giroQr = null; if (flusso) flusso.getTracks().forEach(t => t.stop()); flusso = null; $('qrVideo').hidden = true; $('qrVideo').srcObject = null; $('qrVivo').textContent = 'Inquadra il QR'; }
+$('qrVivo').onclick = async () => {
+  const E = $('accErr'); E.hidden = true;
+  if (flusso) { fermaVideo(); qrStato(''); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { qrStato('Qui la fotocamera dal vivo non c\'è: scatta una foto al QR col tasto sotto.'); return; }
+  qrStato('Apro la fotocamera…');
   try {
-    const buf = await (await fetch('zxing_reader.wasm')).arrayBuffer();
-    await ZXingWASM.prepareZXingModule({overrides: {wasmBinary: buf}, fireImmediately: true});
-    const ris = (await ZXingWASM.readBarcodes(f, {tryHarder: true, formats: ['QRCode'], maxNumberOfSymbols: 2})).filter(r => r.isValid);
-    if (!ris.length) { E.textContent = 'Non leggo il QR: riprova più vicino e a fuoco.'; E.hidden = false; return; }
-    entra(ris[0].text);
-  } catch (x) { E.textContent = 'Lettore del QR non disponibile: incolla il codice qui sotto.'; E.hidden = false; }
+    flusso = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 720}}});
+    const v = $('qrVideo'); v.srcObject = flusso; v.hidden = false; await v.play(); $('qrVivo').textContent = 'Chiudi la fotocamera';
+    await preparaMotore(); qrStato('Inquadra il QR: lo leggo da solo.');
+    const tela = document.createElement('canvas');
+    const giro = async () => {
+      if (!flusso) return;
+      try { if (v.videoWidth) { tela.width = v.videoWidth; tela.height = v.videoHeight; tela.getContext('2d', {willReadFrequently: true}).drawImage(v, 0, 0);
+        const t = await leggiTela(tela); if (t) { fermaVideo(); qrStato('QR letto, entro…'); await entra(t); if (cfg) qrStato(''); return; } } } catch (e) {}
+      giroQr = setTimeout(giro, 250);
+    };
+    giro();
+  } catch (x) { fermaVideo(); qrStato(''); E.textContent = /NotAllowed|Permission/i.test(x.name + x.message) ? 'Fotocamera non permessa: consenti la fotocamera a Safari, oppure scatta una foto al QR col tasto sotto.' : 'Fotocamera non disponibile (' + (x.message || x.name) + '): scatta una foto al QR col tasto sotto.'; E.hidden = false; }
+};
+$('qrFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return; const E = $('accErr'); E.hidden = true; fermaVideo(); qrStato('Leggo la foto…');
+  try {
+    await preparaMotore();
+    const u = URL.createObjectURL(f), im = new Image(); await new Promise((ok, ko) => { im.onload = ok; im.onerror = () => ko(new Error('foto non leggibile')); im.src = u; });
+    let testo = null;
+    for (const lato of [1600, 1000, 2400]) {
+      const k = Math.min(1, lato / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d', {willReadFrequently: true}).drawImage(im, 0, 0, c.width, c.height);
+      testo = await leggiTela(c); if (testo) break;
+    }
+    URL.revokeObjectURL(u);
+    if (!testo) { qrStato(''); E.textContent = 'Nella foto non trovo il QR: riprova più vicino, a fuoco e senza riflessi.'; E.hidden = false; return; }
+    qrStato('QR letto, entro…'); await entra(testo); if (cfg) qrStato('');
+  } catch (x) { qrStato(''); E.textContent = 'Non riesco a leggere il QR (' + (x.message || x) + '): incolla il codice qui sotto.'; E.hidden = false; }
 });
 
 /* ---------- avvio ---------- */
