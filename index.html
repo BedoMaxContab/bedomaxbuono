@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BedoMaxBuono</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1F3A5F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Buoni">
+<link rel="apple-touch-icon" href="icona-180.png">
+<style>
+/* BedoMaxBuono - buono di lavoro sul cellulare del tecnico (Montanari Sicurcalor).
+   Una colonna, tasti grandi (min 46px), tre viste: elenco, buono, compila. Funziona senza campo. */
+:root{--bg:#F2F4F7;--card:#fff;--ink:#16202E;--mut:#4A5668;--line:#D5DCE6;--acc:#1F3A5F;--accink:#fff;--warn:#C2410C;--ok:#1D5E36;--okbg:#E3F1E7;--chip:#E6EAF0;--att:#FFF0D6;--attink:#5C3800}
+@media (prefers-color-scheme:dark){:root{--bg:#10161F;--card:#1A2330;--ink:#EEF2F7;--mut:#A9B4C4;--line:#2E3B4D;--acc:#8FB4E3;--accink:#0E1620;--warn:#F28B54;--ok:#8FD3A6;--okbg:#17352A;--chip:#2A3646;--att:#4A3A14;--attink:#FFE2A8}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+button,input,select,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.top{background:#1F3A5F;color:#fff;padding:calc(12px + env(safe-area-inset-top)) 18px 14px;display:flex;flex-direction:column;gap:4px}
+.top h1{margin:0;font-size:22px}
+.top small{color:#C9D6E6;font-size:13px}
+.back{background:none;border:0;color:#C9D6E6;font-size:15px;padding:8px 0;text-align:left;min-height:44px}
+.wrap{max-width:520px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.lab{font-size:12px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.mut{color:var(--mut);font-size:13px}
+.note{font-size:13px;color:var(--mut);text-align:center;padding:4px 10px}
+.avv{background:var(--att);color:var(--attink);font-size:14px;padding:10px 14px;text-align:center}
+#lista{display:flex;flex-direction:column;gap:12px}
+.giorno{font-size:13px;font-weight:700;color:var(--mut);padding:4px 2px 0}
+.row{text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:5px;width:100%}
+.row b{font-size:16px}
+.rowtop{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--acc)}
+.chip{font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--chip);color:var(--ink);white-space:nowrap}
+.chip.ok{background:var(--okbg);color:var(--ok)}
+.chip.att{background:var(--att);color:var(--attink)}
+.st{display:flex;flex-direction:column;gap:3px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.st:last-child{border:0;padding-bottom:0}
+.st span{font-size:13px;font-weight:600;color:var(--acc)}
+#bSto{display:flex;flex-direction:column;gap:10px}
+.big{min-height:54px;border-radius:12px;border:0;background:var(--acc);color:var(--accink);font-size:17px;font-weight:600;width:100%}
+.big:disabled{opacity:.5}
+.sec{min-height:46px;border-radius:10px;border:1px solid var(--acc);background:var(--card);color:var(--acc);font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;text-decoration:none;width:100%}
+label{font-size:13px;color:var(--mut);display:flex;flex-direction:column;gap:4px}
+input,select,textarea{border:1px solid var(--line);border-radius:10px;padding:0 12px;min-height:46px;background:var(--card);width:100%}
+textarea{padding:10px 12px;min-height:130px;resize:vertical}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pill{min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:600}
+.pill[aria-pressed=true]{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.mic{min-height:54px;border-radius:12px;border:0;background:var(--warn);color:#fff;font-size:16px;font-weight:600}
+.mic[aria-pressed=true]{background:#8A1C1C}
+.fg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fg figure{margin:0;position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--chip)}
+.fg img{width:100%;height:100%;object-fit:cover;display:block}
+.fg figure button{position:absolute;top:4px;right:4px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:18px;line-height:1}
+.add{position:relative;min-height:48px;border-radius:10px;border:1px dashed var(--acc);color:var(--acc);font-size:15px;font-weight:600;display:flex;flex-direction:row;align-items:center;justify-content:center;cursor:pointer}
+.add input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
+.box{background:var(--bg);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.err{color:#B42318;font-size:14px;font-weight:600}
+@media (prefers-color-scheme:dark){.err{color:#FF9B8E}}
+</style>
+</head>
+<body>
+<div class="top">
+<button class="back" id="back" hidden>‹ Indietro</button>
+<h1 id="tit">I miei buoni</h1>
+<small id="sub"></small>
+</div>
+<div class="avv" id="avv" hidden></div>
+
+<div class="wrap" id="vAccesso" hidden>
+<div class="card">
+<div class="lab">Primo accesso</div>
+<div>Inquadra il codice QR che ti dà l'ufficio. Si fa una volta sola.</div>
+<label class="add">Fotografa il QR<input type="file" id="qrFile" accept="image/*" capture="environment"></label>
+<label>Oppure incolla qui il codice di accesso<input type="text" id="qrTesto" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+<button type="button" class="big" id="qrOk">Entra</button>
+<div class="err" id="accErr" role="alert" hidden></div>
+</div>
+</div>
+
+<div class="wrap" id="vLista" hidden>
+<div id="lista"></div>
+<div class="note" id="vuoto" hidden>Nessun buono dall'ufficio per ora.</div>
+<button type="button" class="sec" id="aggiorna">Aggiorna</button>
+<div class="note" id="piede"></div>
+</div>
+
+<div class="wrap" id="vBuono" hidden>
+<div class="card"><div class="lab">Dall'ufficio</div><div id="bInd"></div><div id="bRic" style="font-weight:600"></div><div class="mut" id="bRif"></div>
+<div class="g2"><a class="sec" id="bTel" href="#">Chiama</a><a class="sec" id="bMap" href="#" target="_blank" rel="noopener">Portami lì</a></div></div>
+<div class="card"><div class="lab">Storico interventi</div><div id="bSto"></div></div>
+<div class="card" id="bInv" hidden><div class="lab" id="bInvLab">Buono inviato all'ufficio</div><div id="bInvTxt" style="white-space:pre-line"></div></div>
+<button class="big" id="bComp">Compila il buono</button>
+</div>
+
+<form class="wrap" id="vComp" hidden novalidate>
+<div class="card">
+<label class="lab" for="fLav">Cosa hai fatto</label>
+<textarea id="fLav"></textarea>
+<button type="button" class="mic" id="mic" aria-pressed="false" hidden>Detta a voce</button>
+<div class="mut" id="micNote">Per dettare tocca il microfono della tastiera: il testo si scrive da solo.</div>
+</div>
+<div class="card">
+<div class="lab">Orario e materiale</div>
+<div class="g2"><label>Inizio<input type="time" id="fIni"></label><label>Fine<input type="time" id="fFin"></label></div>
+<label>Materiale usato<input type="text" id="fMat" placeholder="es. 1 valvola da 1/2"></label>
+</div>
+<div class="card">
+<div class="lab">Esito</div>
+<div class="g2" data-grp="esito"><button type="button" class="pill" data-v="risolto">Risolto</button><button type="button" class="pill" data-v="da_tornare">Da tornare</button></div>
+<label id="lSos" hidden>Cosa resta da fare<input type="text" id="fSos"></label>
+</div>
+<div class="card">
+<div class="lab">Foto <span id="nFoto" style="font-weight:400;text-transform:none"></span></div>
+<div class="fg" id="foto"></div>
+<label class="add">+ Aggiungi foto<input type="file" id="fFile" accept="image/*" multiple></label>
+<div class="mut" id="fotoNote">Quante ne servono, anche la bolla del fornitore.</div>
+</div>
+<div class="card">
+<div class="lab">Pagamento</div>
+<div>Hai preso i soldi?</div>
+<div class="g2" data-grp="inc"><button type="button" class="pill" data-v="si">Sì, ho incassato</button><button type="button" class="pill" data-v="no">No</button></div>
+<div id="pSi" hidden style="display:flex;flex-direction:column;gap:10px">
+<div class="g2"><label>Importo incassato (€)<input type="text" inputmode="decimal" id="fImp"></label><label>Come<select id="fCome"><option>Contanti</option><option>POS</option><option>Assegno</option></select></label></div>
+<div>Che documento serve?</div>
+<div class="g2" data-grp="doc"><button type="button" class="pill" data-v="ricevuta">Ricevuta fiscale</button><button type="button" class="pill" data-v="fattura">Fattura</button></div>
+<label id="lRic" hidden>Numero della ricevuta fiscale<input type="text" id="fRic"></label>
+<div class="box" id="pFat" hidden>
+<b style="font-size:14px">Dati per la fattura</b>
+<label>Intestazione<input type="text" id="fInt" placeholder="Nome e cognome o ditta"></label>
+<label>Codice fiscale o partita IVA<input type="text" id="fCf" autocapitalize="characters"></label>
+<label>Indirizzo<input type="text" id="fIndF"></label>
+<label>Mail o codice SDI<input type="text" id="fSdi" autocapitalize="off"></label>
+</div>
+</div>
+<div class="mut" id="pNo" hidden>Il conto lo fa l'ufficio.</div>
+</div>
+<div class="err" id="err" role="alert" hidden></div>
+<button type="submit" class="big" id="invia">Invia all'ufficio</button>
+<div class="note" id="salv"></div>
+</form>
+
+<script src="zxing-reader.js"></script>
+<script>
+/* =====================================================================
+   BedoMaxBuono - buono di lavoro sul cellulare (Montanari Sicurcalor)
+   - i buoni li manda SOLO l'ufficio (tabella buoni_cell del cloud BedoMax); il tecnico li compila e li rimanda
+   - stesso accesso di BedoMaxTecnico (QR "BMCLOUD1|nome|email|password"): se il telefono l'ha gia', entra da solo
+   - senza campo: elenco, bozze e foto restano nel telefono; l'invio parte da solo quando torna la linea
+   ===================================================================== */
+const VERSIONE = '0.1.0';
+// 0.1.0 (04/12/2026, BEDO): prima versione. Niente firma del cliente; foto senza limite; storico interventi;
+// pagamento: se incassa, ricevuta fiscale (numero) oppure dati per la fattura; "cosa hai fatto" anche a voce.
+const SUPA = 'https://zpusxsxwccekpkaallou.supabase.co', SUPA_PUB = 'sb_publishable_XdJXou9uRqtTwVOYPnQXIQ_kPAmmIwy';
+const $ = id => document.getElementById(id);
+function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+
+/* ---------- memoria del telefono ---------- */
+const mem = {
+  get(k, def) { try { const v = localStorage.getItem('bmbuono:' + k); return v == null ? def : JSON.parse(v); } catch (e) { return def; } },
+  set(k, v) { try { localStorage.setItem('bmbuono:' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  del(k) { try { localStorage.removeItem('bmbuono:' + k); } catch (e) {} }
+};
+let cfg = mem.get('cfg', null);            // {dispositivo, cloud:{email,pw}}
+if (!cfg) {                                // stesso telefono di BedoMaxTecnico: usa il suo accesso al cloud
+  try { const c = JSON.parse(localStorage.getItem('bmcampo:cfg') || 'null'); if (c && c.cloud && c.cloud.email) { cfg = {dispositivo: c.dispositivo, cloud: c.cloud}; mem.set('cfg', cfg); } } catch (e) {}
+}
+let buoni = mem.get('buoni', []), disp = mem.get('disp', null), cur = null, st = null, vista = 'lista';
+
+/* foto: IndexedDB (i file non stanno nel localStorage) */
+let dbP = null;
+function idb() {
+  if (!dbP) dbP = new Promise((ok, ko) => { const r = indexedDB.open('bmbuono', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('foto'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+  return dbP;
+}
+async function fotoOp(modo, fn) { const d = await idb(); return new Promise((ok, ko) => { const t = d.transaction('foto', modo); const q = fn(t.objectStore('foto')); t.oncomplete = () => ok(q && q.result); t.onerror = () => ko(t.error); }); }
+const fotoMetti = (k, blob) => fotoOp('readwrite', s => s.put(blob, k));
+const fotoPrendi = k => fotoOp('readonly', s => s.get(k));
+const fotoTogli = k => fotoOp('readwrite', s => s.delete(k));
+
+/* ---------- cloud BedoMax (Supabase) ---------- */
+function sbAuth(tipo, corpo) {
+  return fetch(SUPA + '/auth/v1/token?grant_type=' + tipo, {method: 'POST', cache: 'no-store',
+    headers: {'apikey': SUPA_PUB, 'Content-Type': 'application/json'}, body: JSON.stringify(corpo)});
+}
+async function sbToken(forza) {
+  let s = mem.get('sess', null);
+  if (!forza && s && s.access && s.scade - 60000 > Date.now()) return s.access;
+  let r = null;
+  if (s && s.refresh && !forza) { try { r = await sbAuth('refresh_token', {refresh_token: s.refresh}); } catch (e) { r = null; } }
+  if (!r || !r.ok) r = await sbAuth('password', {email: cfg.cloud.email, password: cfg.cloud.pw});
+  if (!r.ok) { let j = {}; try { j = await r.json(); } catch (e) {}
+    const m = j.error_description || j.msg || j.message || j.error_code || j.error || '';
+    const er = new Error('accesso ' + r.status + ': ' + m); er.accesso = true; throw er; }
+  const j = await r.json();
+  s = {access: j.access_token, refresh: j.refresh_token, scade: Date.now() + (j.expires_in || 3600) * 1000}; mem.set('sess', s);
+  return s.access;
+}
+async function sb(metodo, percorso, corpo, giro) {
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 45000);
+  const tok = await sbToken(!!giro);
+  const h = {'apikey': SUPA_PUB, 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json'};
+  if (metodo !== 'GET') h.Prefer = 'return=representation';
+  const r = await fetch(SUPA + '/rest/v1/' + percorso, {method: metodo, cache: 'no-store', signal: ctl.signal, headers: h,
+    body: corpo ? JSON.stringify(corpo) : undefined}).finally(() => clearTimeout(tm));
+  if (r.status === 401 && !giro) { mem.set('sess', null); return sb(metodo, percorso, corpo, true); }
+  if (!r.ok) { let m = ''; try { const j = await r.json(); m = j.message || j.msg || ''; } catch (e) {} throw new Error('cloud ' + r.status + (m ? ': ' + m : '')); }
+  return r.json();
+}
+async function caricaFoto(percorso, blob) {
+  const tok = await sbToken(false);
+  const r = await fetch(SUPA + '/storage/v1/object/buoni-foto/' + percorso, {method: 'POST', cache: 'no-store',
+    headers: {'apikey': SUPA_PUB, 'Authorization': 'Bearer ' + tok, 'Content-Type': 'image/jpeg'}, body: blob});
+  if (r.ok) return;
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (r.status === 409 || /exists|Duplicate/i.test(j.error || j.message || '')) return;      // gia' caricata in un tentativo precedente
+  throw new Error('foto ' + r.status + ': ' + (j.message || j.error || ''));
+}
+
+/* ---------- viste ---------- */
+function avviso(t) { $('avv').textContent = t || ''; $('avv').hidden = !t; }
+function mostra(v) {
+  vista = v;
+  for (const k of ['Accesso', 'Lista', 'Buono', 'Comp']) $('v' + k).hidden = k.toLowerCase() !== v;
+  $('back').hidden = v === 'lista' || v === 'accesso';
+  if (v === 'accesso') { $('tit').textContent = 'BedoMaxBuono'; $('sub').textContent = 'Montanari Sicurcalor'; }
+  else if (v === 'lista') { $('tit').textContent = 'I miei buoni'; $('sub').textContent = (cfg ? cfg.dispositivo + ' · ' : '') + buoni.length + ' buoni dall\'ufficio'; }
+  else { $('tit').textContent = v === 'comp' ? 'Compila il buono' : (cur.cliente || 'Buono'); $('sub').textContent = 'Buono n. ' + (cur.numero_gat || '-') + ' · ' + dataIt(cur.data) + (cur.ora ? ' ore ' + cur.ora : ''); }
+  window.scrollTo(0, 0);
+}
+$('back').onclick = () => mostra(vista === 'comp' ? 'buono' : 'lista');
+const dataIt = d => { const p = String(d || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : (d || ''); };
+const oggi = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const bozza = id => mem.get('bozza:' + id, null);
+
+function disegnaLista() {
+  const L = $('lista'); L.textContent = ''; $('vuoto').hidden = buoni.length > 0;
+  let g = null;
+  buoni.forEach(b => {
+    if (b.data !== g) { g = b.data; L.append(el('div', 'giorno', b.data === oggi() ? 'Oggi' : dataIt(b.data))); }
+    const r = el('button', 'row'); r.type = 'button';
+    const t = el('div', 'rowtop'); t.append(el('span', null, (b.ora || '') + ' · n. ' + (b.numero_gat || '-')));
+    const bz = bozza(b.id), inv = b.stato === 'inviato', coda = !inv && bz && bz.daInviare;
+    t.append(el('span', 'chip' + (inv ? ' ok' : coda ? ' att' : ''), inv ? 'Inviato' : coda ? 'Da inviare' : bz ? 'In corso' : 'Da fare'));
+    r.append(t, el('b', null, b.cliente || ''), el('span', 'mut', [b.indirizzo, b.richiesta].filter(Boolean).join(' · ')));
+    r.onclick = () => apri(b.id); L.append(r);
+  });
+  if (vista === 'lista') mostra('lista');
+  const u = mem.get('agg', 0); $('piede').textContent = (u ? 'Aggiornato alle ' + new Date(u).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'}) + ' · ' : '') + 'versione ' + VERSIONE;
+}
+function riepilogo(c) {
+  const r = ['Lavoro: ' + (c.lav || '')];
+  if (c.ini || c.fin) r.push('Orario: ' + (c.ini || '?') + ' - ' + (c.fin || '?'));
+  if (c.mat) r.push('Materiale: ' + c.mat);
+  r.push('Esito: ' + (c.esito === 'risolto' ? 'risolto' : 'da tornare' + (c.sos ? ' (' + c.sos + ')' : '')));
+  if (c.inc === 'si') { r.push('Incassato: ' + c.imp + ' € (' + c.come + ')');
+    r.push(c.doc === 'ricevuta' ? 'Ricevuta fiscale n. ' + c.ric : 'Fattura a: ' + [c.int, c.cf, c.indf, c.sdi].filter(Boolean).join(' · ')); }
+  else r.push('Non incassato: conto da fare in ufficio');
+  const n = (c.foto || []).length; r.push('Foto: ' + n);
+  return r.join('\n');
+}
+function apri(id) {
+  cur = buoni.find(b => b.id === id); if (!cur) return;
+  $('bInd').textContent = cur.indirizzo || ''; $('bRic').textContent = cur.richiesta || ''; $('bRif').textContent = cur.riferimento || '';
+  const tel = String(cur.telefono || '').replace(/[^0-9+]/g, ''); $('bTel').hidden = !tel; if (tel) $('bTel').href = 'tel:' + tel;
+  $('bMap').hidden = !cur.indirizzo; $('bMap').href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(cur.indirizzo || '');
+  const S = $('bSto'); S.textContent = ''; const sto = Array.isArray(cur.storico) ? cur.storico : [];
+  if (!sto.length) S.append(el('div', 'mut', 'Nessun intervento precedente.'));
+  sto.forEach(s => { const d = el('div', 'st'); d.append(el('span', null, [s.d, s.t].filter(Boolean).join(' · ')), el('div', null, s.txt || '')); S.append(d); });
+  const bz = bozza(cur.id), inv = cur.stato === 'inviato' && cur.comp, coda = !inv && bz && bz.daInviare;
+  $('bInv').hidden = !(inv || coda); $('bComp').hidden = !!inv;
+  if (inv) { $('bInvLab').textContent = 'Buono inviato all\'ufficio'; $('bInvTxt').textContent = riepilogo(cur.comp); }
+  else if (coda) { $('bInvLab').textContent = 'Pronto: parte da solo appena torna la linea'; $('bInvTxt').textContent = riepilogo(bz); }
+  $('bComp').textContent = coda ? 'Correggi il buono' : 'Compila il buono';
+  mostra('buono');
+}
+
+/* ---------- compilazione ---------- */
+const vuotoSt = () => ({lav: '', ini: '', fin: '', mat: '', esito: '', sos: '', inc: '', imp: '', come: 'Contanti', doc: '', ric: '', int: '', cf: '', indf: '', sdi: '', foto: [], daInviare: false});
+const F = {lav: 'fLav', ini: 'fIni', fin: 'fFin', mat: 'fMat', sos: 'fSos', imp: 'fImp', come: 'fCome', ric: 'fRic', int: 'fInt', cf: 'fCf', indf: 'fIndF', sdi: 'fSdi'};
+function salvaBozza() {
+  if (!cur || !st) return;
+  $('salv').textContent = mem.set('bozza:' + cur.id, st) ? 'Bozza salvata sul telefono alle ' + new Date().toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'}) : 'Memoria del telefono piena: la bozza non si salva.';
+}
+function premi(grp, v) { document.querySelectorAll('[data-grp=' + grp + '] .pill').forEach(p => p.setAttribute('aria-pressed', String(p.dataset.v === v))); }
+function aggiornaForm() {
+  premi('esito', st.esito); premi('inc', st.inc); premi('doc', st.doc);
+  $('lSos').hidden = st.esito !== 'da_tornare'; $('pSi').hidden = st.inc !== 'si'; $('pNo').hidden = st.inc !== 'no';
+  $('lRic').hidden = st.doc !== 'ricevuta'; $('pFat').hidden = st.doc !== 'fattura'; disegnaFoto();
+}
+async function disegnaFoto() {
+  const g = $('foto'); g.textContent = '';
+  for (let i = 0; i < st.foto.length; i++) {
+    const k = st.foto[i], fig = el('figure'), im = el('img'); im.alt = 'Foto ' + (i + 1);
+    try { const b = await fotoPrendi(k); if (b) im.src = URL.createObjectURL(b); } catch (e) {}
+    const x = el('button', null, '×'); x.type = 'button'; x.setAttribute('aria-label', 'Togli la foto ' + (i + 1));
+    x.onclick = () => { st.foto = st.foto.filter(q => q !== k); fotoTogli(k).catch(() => {}); disegnaFoto(); salvaBozza(); };
+    fig.append(im, x); g.append(fig);
+  }
+  $('nFoto').textContent = st.foto.length ? '· ' + st.foto.length : '';
+}
+$('bComp').onclick = () => {
+  st = Object.assign(vuotoSt(), bozza(cur.id) || {}); if (!Array.isArray(st.foto)) st.foto = [];
+  st.daInviare = false;
+  for (const k in F) $(F[k]).value = st[k] || ''; $('fCome').value = st.come || 'Contanti'; st.come = $('fCome').value;
+  $('err').hidden = true; $('salv').textContent = ''; aggiornaForm(); mostra('comp');
+};
+let tSalva = null;
+for (const k in F) $(F[k]).addEventListener('input', () => { st[k] = $(F[k]).value; clearTimeout(tSalva); tSalva = setTimeout(salvaBozza, 600); });
+document.querySelectorAll('[data-grp]').forEach(g => g.addEventListener('click', e => { const p = e.target.closest('.pill'); if (!p) return; st[g.dataset.grp] = p.dataset.v; aggiornaForm(); salvaBozza(); }));
+
+function riduci(file) {
+  return new Promise((ok, ko) => { const u = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { const k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(u); c.toBlob(b => b ? ok(b) : ko(new Error('foto')), 'image/jpeg', .82); };
+    im.onerror = () => { URL.revokeObjectURL(u); ko(new Error('foto')); }; im.src = u; });
+}
+$('fFile').addEventListener('change', async e => {
+  const files = [...e.target.files]; e.target.value = ''; let err = 0;
+  for (const f of files) {
+    try { const b = await riduci(f), k = cur.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 7); await fotoMetti(k, b); st.foto.push(k); }
+    catch (x) { err++; }
+  }
+  $('fotoNote').textContent = err ? err + ' foto non lette: riprova.' : 'Quante ne servono, anche la bolla del fornitore.';
+  disegnaFoto(); salvaBozza();
+});
+
+/* dettatura: dove il browser la offre c'e' il tasto; altrimenti si usa il microfono della tastiera */
+(function () {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return;
+  const M = $('mic'); let r = null, base = '';
+  M.hidden = false; $('micNote').textContent = 'Parli e il testo si scrive da solo. Puoi correggerlo a mano. In alternativa usa il microfono della tastiera.';
+  M.onclick = () => {
+    if (r) { r.stop(); return; }
+    try { r = new SR(); } catch (e) { M.hidden = true; return; }
+    r.lang = 'it-IT'; r.continuous = true; r.interimResults = true; base = $('fLav').value ? $('fLav').value.trim() + ' ' : '';
+    r.onresult = ev => { let fin = '', prov = ''; for (let i = 0; i < ev.results.length; i++) (ev.results[i].isFinal ? (fin += ev.results[i][0].transcript + ' ') : (prov += ev.results[i][0].transcript));
+      $('fLav').value = base + fin + prov; st.lav = $('fLav').value; };
+    r.onend = () => { r = null; M.setAttribute('aria-pressed', 'false'); M.textContent = 'Detta a voce'; st.lav = $('fLav').value; salvaBozza(); };
+    r.onerror = ev => { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { M.hidden = true; $('micNote').textContent = 'Per dettare tocca il microfono della tastiera: il testo si scrive da solo.'; } };
+    try { r.start(); M.setAttribute('aria-pressed', 'true'); M.textContent = 'Sto ascoltando… tocca per fermare'; } catch (e) { r = null; }
+  };
+})();
+
+/* ---------- invio ---------- */
+function manca(s) {
+  const m = [];
+  if (!s.lav.trim()) m.push('scrivi cosa hai fatto'); if (!s.esito) m.push('scegli l\'esito'); if (!s.inc) m.push('indica se hai preso i soldi');
+  if (s.inc === 'si') { if (!s.imp.trim()) m.push('scrivi l\'importo'); if (!s.doc) m.push('scegli ricevuta o fattura');
+    if (s.doc === 'ricevuta' && !s.ric.trim()) m.push('scrivi il numero della ricevuta');
+    if (s.doc === 'fattura' && (!s.int.trim() || !s.cf.trim())) m.push('servono intestazione e codice fiscale o partita IVA'); }
+  return m;
+}
+let inInvio = false;
+async function inviaBuono(id) {            // carica le foto, poi segna il buono 'inviato'. Si puo' ripetere senza doppioni.
+  const s = bozza(id); if (!s || !disp) throw new Error('niente da inviare');
+  const nomi = [];
+  for (const k of s.foto) { const nome = disp.id + '/' + k + '.jpg'; const b = await fotoPrendi(k); if (b) { await caricaFoto(nome, b); nomi.push(nome); } }
+  const comp = {}; for (const k of ['lav', 'ini', 'fin', 'mat', 'esito', 'sos', 'inc', 'imp', 'come', 'doc', 'ric', 'int', 'cf', 'indf', 'sdi']) comp[k] = s[k] || '';
+  comp.foto = nomi; comp.app = VERSIONE;
+  const r = await sb('PATCH', 'buoni_cell?id=eq.' + encodeURIComponent(id) + '&stato=eq.da_fare', {stato: 'inviato', comp, inviato_il: new Date().toISOString()});
+  if (!r.length) { const g = await sb('GET', 'buoni_cell?select=id,stato&id=eq.' + encodeURIComponent(id)); if (!g.length || g[0].stato !== 'inviato') throw new Error('il buono non e\' piu\' da fare: chiedi all\'ufficio'); }
+  for (const k of s.foto) fotoTogli(k).catch(() => {});
+  mem.del('bozza:' + id);
+}
+async function inviaCoda() {
+  if (inInvio || !cfg || !navigator.onLine) return; inInvio = true; let fatti = 0;
+  try { for (const b of buoni) { const z = bozza(b.id); if (b.stato !== 'inviato' && z && z.daInviare) { try { await inviaBuono(b.id); fatti++; } catch (e) { if (/non e' piu' da fare/.test(e.message)) { z.daInviare = false; mem.set('bozza:' + b.id, z); } } } } }
+  finally { inInvio = false; }
+  if (fatti) await scarica();
+}
+$('vComp').addEventListener('submit', async e => {
+  e.preventDefault(); const E = $('err'), m = manca(st);
+  if (m.length) { E.textContent = 'Manca: ' + m.join(', ') + '.'; E.hidden = false; return; }
+  E.hidden = true; st.daInviare = true; mem.set('bozza:' + cur.id, st);
+  const B = $('invia'); B.disabled = true; B.textContent = 'Invio…';
+  try { if (!navigator.onLine) throw new Error('senza linea'); inInvio = true; await inviaBuono(cur.id); inInvio = false; await scarica(); avviso(''); }
+  catch (x) { inInvio = false; avviso('Senza linea: il buono è pronto e parte da solo appena torna il campo.'); disegnaLista(); }
+  B.disabled = false; B.textContent = 'Invia all\'ufficio'; apri(cur.id);
+});
+
+/* ---------- scarico dei buoni ---------- */
+async function scarica() {
+  if (!cfg) return;
+  try {
+    const d = await sb('GET', 'dispositivi?select=id,nome,stato');
+    if (!d.length || d[0].stato !== 'attivo') { avviso('Questo telefono non è più autorizzato: chiedi all\'ufficio.'); return; }
+    disp = {id: d[0].id, nome: d[0].nome}; mem.set('disp', disp);
+    buoni = await sb('GET', 'buoni_cell?select=id,data,ora,numero_gat,cliente,indirizzo,telefono,richiesta,riferimento,storico,stato,comp&order=data.asc,ora.asc');
+    mem.set('buoni', buoni); mem.set('agg', Date.now()); avviso('');
+  } catch (e) {
+    if (e.accesso) { avviso('Accesso non riuscito: chiedi all\'ufficio un nuovo QR.'); }
+    else if (!navigator.onLine || /Failed to fetch|abort|NetworkError|Load failed/i.test(e.message)) avviso('Senza linea: vedi i buoni salvati sul telefono.');
+    else avviso('Non riesco a leggere i buoni (' + e.message + ').');
+  }
+  if (cur) { const n = buoni.find(b => b.id === cur.id); if (n) cur = n; }
+  disegnaLista();
+}
+$('aggiorna').onclick = async () => { $('aggiorna').disabled = true; await inviaCoda(); await scarica(); $('aggiorna').disabled = false; };
+window.addEventListener('online', () => inviaCoda().then(scarica));
+document.addEventListener('visibilitychange', () => { if (!document.hidden && cfg && vista === 'lista') inviaCoda().then(scarica); });
+
+/* ---------- primo accesso (QR dell'ufficio) ---------- */
+function leggiCodice(t) {
+  const p = String(t || '').trim().split('|');
+  if (p.length === 4 && p[0] === 'BMCLOUD1' && p[1].trim() && /@/.test(p[2]) && p[3].trim().length >= 16) return {dispositivo: p[1].trim(), cloud: {email: p[2].trim(), pw: p[3].trim()}};
+  return null;
+}
+async function entra(testo) {
+  const E = $('accErr'), c = leggiCodice(testo);
+  if (!c) { E.textContent = 'Codice non valido: serve il QR dei telefoni dato dall\'ufficio.'; E.hidden = false; return; }
+  cfg = c; mem.set('sess', null);
+  try { await sbToken(true); } catch (e) { cfg = null; E.textContent = navigator.onLine ? 'Accesso rifiutato: chiedi all\'ufficio un nuovo QR.' : 'Serve la linea per il primo accesso.'; E.hidden = false; return; }
+  mem.set('cfg', cfg); E.hidden = true; $('qrTesto').value = ''; mostra('lista'); scarica();
+}
+$('qrOk').onclick = () => entra($('qrTesto').value);
+$('qrFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return; const E = $('accErr');
+  try {
+    const buf = await (await fetch('zxing_reader.wasm')).arrayBuffer();
+    await ZXingWASM.prepareZXingModule({overrides: {wasmBinary: buf}, fireImmediately: true});
+    const ris = (await ZXingWASM.readBarcodes(f, {tryHarder: true, formats: ['QRCode'], maxNumberOfSymbols: 2})).filter(r => r.isValid);
+    if (!ris.length) { E.textContent = 'Non leggo il QR: riprova più vicino e a fuoco.'; E.hidden = false; return; }
+    entra(ris[0].text);
+  } catch (x) { E.textContent = 'Lettore del QR non disponibile: incolla il codice qui sotto.'; E.hidden = false; }
+});
+
+/* ---------- avvio ---------- */
+if (!cfg) mostra('accesso');
+else { mostra('lista'); disegnaLista(); inviaCoda().then(scarica); }
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
