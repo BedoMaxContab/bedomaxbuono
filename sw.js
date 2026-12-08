@@ -1,6 +1,6 @@
 // BedoMaxBuono - service worker: tiene l'app nel telefono per lavorare SENZA CAMPO.
 // Cambiare VERSIONE a ogni pubblicazione: i telefoni scaricano la nuova app al primo collegamento.
-const VERSIONE = 'bmbuono-0.1.2';
+const VERSIONE = 'bmbuono-0.1.3';
 const FILE = ['./', './index.html', './manifest.json', './zxing-reader.js', './zxing_reader.wasm',
               './icona-192.png', './icona-512.png', './icona-180.png'];
 

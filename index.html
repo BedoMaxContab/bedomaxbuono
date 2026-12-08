@@ -15,6 +15,7 @@
 :root{--bg:#F2F4F7;--card:#fff;--ink:#16202E;--mut:#4A5668;--line:#D5DCE6;--acc:#1F3A5F;--accink:#fff;--warn:#C2410C;--ok:#1D5E36;--okbg:#E3F1E7;--chip:#E6EAF0;--att:#FFF0D6;--attink:#5C3800}
 @media (prefers-color-scheme:dark){:root{--bg:#10161F;--card:#1A2330;--ink:#EEF2F7;--mut:#A9B4C4;--line:#2E3B4D;--acc:#8FB4E3;--accink:#0E1620;--warn:#F28B54;--ok:#8FD3A6;--okbg:#17352A;--chip:#2A3646;--att:#4A3A14;--attink:#FFE2A8}}
 *{box-sizing:border-box}
+html,body{overflow-x:hidden;max-width:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
 button,input,select,textarea{font:inherit;color:inherit}
 [hidden]{display:none!important}
@@ -45,7 +46,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .big:disabled{opacity:.5}
 .sec{min-height:46px;border-radius:10px;border:1px solid var(--acc);background:var(--card);color:var(--acc);font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;text-decoration:none;width:100%}
 label{font-size:13px;color:var(--mut);display:flex;flex-direction:column;gap:4px}
-input,select,textarea{border:1px solid var(--line);border-radius:10px;padding:0 12px;min-height:46px;background:var(--card);width:100%}
+input,select,textarea{border:1px solid var(--line);border-radius:10px;padding:0 12px;min-height:46px;background:var(--card);width:100%;min-width:0;max-width:100%}
+input[type=time]{-webkit-appearance:none;appearance:none;display:block}
 textarea{padding:10px 12px;min-height:130px;resize:vertical}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .pill{min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:600}
@@ -157,11 +159,12 @@ textarea{padding:10px 12px;min-height:130px;resize:vertical}
    - stesso accesso di BedoMaxTecnico (QR "BMCLOUD1|nome|email|password"): se il telefono l'ha gia', entra da solo
    - senza campo: elenco, bozze e foto restano nel telefono; l'invio parte da solo quando torna la linea
    ===================================================================== */
-const VERSIONE = '0.1.2';
+const VERSIONE = '0.1.3';
 // 0.1.2 (04/12/2026, BEDO "mancano i tasti per tornare alla home"): tasto in alto ben visibile ("I miei buoni" / "Torna al buono")
 // e tasto "Torna all'elenco dei buoni" in fondo al buono e alla compilazione. Aggiornamenti dell'app subito (sw senza copia vecchia).
 // 0.1.1 (04/12/2026, BEDO "inquadro il QR ma non succede nulla"): primo accesso con la fotocamera dal vivo (si inquadra e basta),
 // scritta di stato mentre legge, foto come riserva (letta anche rimpicciolita).
+// 0.1.3 (08/12/2026, prova di BEDO): 'Manca: esito / soldi' anche con i tasti premuti -> prima dell'invio si rileggono i tasti e i campi; il messaggio sparisce appena si corregge; la pagina non scorre piu' di lato (campi ora su iPhone).
 // 0.1.0 (04/12/2026, BEDO): prima versione. Niente firma del cliente; foto senza limite; storico interventi;
 // pagamento: se incassa, ricevuta fiscale (numero) oppure dati per la fattura; "cosa hai fatto" anche a voce.
 const SUPA = 'https://zpusxsxwccekpkaallou.supabase.co', SUPA_PUB = 'sb_publishable_XdJXou9uRqtTwVOYPnQXIQ_kPAmmIwy';
@@ -323,7 +326,8 @@ $('bComp').onclick = () => {
 };
 let tSalva = null;
 for (const k in F) $(F[k]).addEventListener('input', () => { st[k] = $(F[k]).value; clearTimeout(tSalva); tSalva = setTimeout(salvaBozza, 600); });
-document.querySelectorAll('[data-grp]').forEach(g => g.addEventListener('click', e => { const p = e.target.closest('.pill'); if (!p) return; st[g.dataset.grp] = p.dataset.v; aggiornaForm(); salvaBozza(); }));
+document.querySelectorAll('[data-grp]').forEach(g => g.addEventListener('click', e => { const p = e.target.closest('.pill'); if (!p) return; st[g.dataset.grp] = p.dataset.v; $('err').hidden = true; aggiornaForm(); salvaBozza(); }));
+function leggiTasti() { document.querySelectorAll('[data-grp]').forEach(g => { const p = g.querySelector('.pill[aria-pressed=true]'); if (p && !st[g.dataset.grp]) st[g.dataset.grp] = p.dataset.v; }); for (const k in F) { const v = $(F[k]).value; if (v && !st[k]) st[k] = v; } }
 
 function riduci(file) {
   return new Promise((ok, ko) => { const u = URL.createObjectURL(file), im = new Image();
@@ -387,7 +391,7 @@ async function inviaCoda() {
   if (fatti) await scarica();
 }
 $('vComp').addEventListener('submit', async e => {
-  e.preventDefault(); const E = $('err'), m = manca(st);
+  e.preventDefault(); leggiTasti(); const E = $('err'), m = manca(st);
   if (m.length) { E.textContent = 'Manca: ' + m.join(', ') + '.'; E.hidden = false; return; }
   E.hidden = true; st.daInviare = true; mem.set('bozza:' + cur.id, st);
   const B = $('invia'); B.disabled = true; B.textContent = 'Invio…';
