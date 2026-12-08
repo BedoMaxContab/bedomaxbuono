@@ -159,11 +159,12 @@ textarea{padding:10px 12px;min-height:130px;resize:vertical}
    - stesso accesso di BedoMaxTecnico (QR "BMCLOUD1|nome|email|password"): se il telefono l'ha gia', entra da solo
    - senza campo: elenco, bozze e foto restano nel telefono; l'invio parte da solo quando torna la linea
    ===================================================================== */
-const VERSIONE = '0.1.3';
+const VERSIONE = '0.1.4';
 // 0.1.2 (04/12/2026, BEDO "mancano i tasti per tornare alla home"): tasto in alto ben visibile ("I miei buoni" / "Torna al buono")
 // e tasto "Torna all'elenco dei buoni" in fondo al buono e alla compilazione. Aggiornamenti dell'app subito (sw senza copia vecchia).
 // 0.1.1 (04/12/2026, BEDO "inquadro il QR ma non succede nulla"): primo accesso con la fotocamera dal vivo (si inquadra e basta),
 // scritta di stato mentre legge, foto come riserva (letta anche rimpicciolita).
+// 0.1.4 (08/12/2026, BEDO): nell'elenco non compaiono piu' i buoni inviati ne' i giorni passati (salvo quelli pronti da inviare); dopo l'invio si torna all'elenco.
 // 0.1.3 (08/12/2026, prova di BEDO): 'Manca: esito / soldi' anche con i tasti premuti -> prima dell'invio si rileggono i tasti e i campi; il messaggio sparisce appena si corregge; la pagina non scorre piu' di lato (campi ora su iPhone).
 // 0.1.0 (04/12/2026, BEDO): prima versione. Niente firma del cliente; foto senza limite; storico interventi;
 // pagamento: se incassa, ricevuta fiscale (numero) oppure dati per la fattura; "cosa hai fatto" anche a voce.
@@ -253,9 +254,11 @@ const oggi = () => { const d = new Date(); return d.getFullYear() + '-' + String
 const bozza = id => mem.get('bozza:' + id, null);
 
 function disegnaLista() {
-  const L = $('lista'); L.textContent = ''; $('vuoto').hidden = buoni.length > 0;
+  // BEDO 08/12/2026: i buoni chiusi (inviati) e i giorni passati non compaiono piu'; restano solo quelli gia' pronti da inviare
+  const vis = buoni.filter(b => { const z = bozza(b.id); return b.stato !== 'inviato' && b.stato !== 'ritirato' && (b.data >= oggi() || (z && z.daInviare)); });
+  const L = $('lista'); L.textContent = ''; $('vuoto').hidden = vis.length > 0;
   let g = null;
-  buoni.forEach(b => {
+  vis.forEach(b => {
     if (b.data !== g) { g = b.data; L.append(el('div', 'giorno', b.data === oggi() ? 'Oggi' : dataIt(b.data))); }
     const r = el('button', 'row'); r.type = 'button';
     const t = el('div', 'rowtop'); t.append(el('span', null, (b.ora || '') + ' · n. ' + (b.numero_gat || '-')));
@@ -395,9 +398,11 @@ $('vComp').addEventListener('submit', async e => {
   if (m.length) { E.textContent = 'Manca: ' + m.join(', ') + '.'; E.hidden = false; return; }
   E.hidden = true; st.daInviare = true; mem.set('bozza:' + cur.id, st);
   const B = $('invia'); B.disabled = true; B.textContent = 'Invio…';
-  try { if (!navigator.onLine) throw new Error('senza linea'); inInvio = true; await inviaBuono(cur.id); inInvio = false; await scarica(); avviso(''); }
-  catch (x) { inInvio = false; avviso('Senza linea: il buono è pronto e parte da solo appena torna il campo.'); disegnaLista(); }
-  B.disabled = false; B.textContent = 'Invia all\'ufficio'; apri(cur.id);
+  let ok = false;
+  try { if (!navigator.onLine) throw new Error('senza linea'); inInvio = true; await inviaBuono(cur.id); inInvio = false; ok = true; await scarica(); }
+  catch (x) { inInvio = false; avviso(ok ? '' : 'Senza linea: il buono è pronto e parte da solo appena torna il campo.'); disegnaLista(); }
+  B.disabled = false; B.textContent = 'Invia all\'ufficio';
+  if (ok) { cur = null; vista = 'lista'; disegnaLista(); mostra('lista'); avviso('Buono inviato all\'ufficio. Grazie!'); } else apri(cur.id);
 });
 
 /* ---------- scarico dei buoni ---------- */
