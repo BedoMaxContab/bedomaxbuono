@@ -22,7 +22,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .top{background:#1F3A5F;color:#fff;padding:calc(12px + env(safe-area-inset-top)) 18px 14px;display:flex;flex-direction:column;gap:4px}
 .top h1{margin:0;font-size:22px}
 .top small{color:#C9D6E6;font-size:13px}
-.back{background:none;border:0;color:#C9D6E6;font-size:15px;padding:8px 0;text-align:left;min-height:44px}
+.back{align-self:flex-start;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.45);border-radius:10px;color:#fff;font-size:15px;font-weight:600;padding:0 14px;min-height:44px;margin-bottom:6px}
 .wrap{max-width:520px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .lab{font-size:12px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
@@ -65,7 +65,7 @@ textarea{padding:10px 12px;min-height:130px;resize:vertical}
 </head>
 <body>
 <div class="top">
-<button class="back" id="back" hidden>‹ Indietro</button>
+<button class="back" id="back" hidden>‹ I miei buoni</button>
 <h1 id="tit">I miei buoni</h1>
 <small id="sub"></small>
 </div>
@@ -98,6 +98,7 @@ textarea{padding:10px 12px;min-height:130px;resize:vertical}
 <div class="card"><div class="lab">Storico interventi</div><div id="bSto"></div></div>
 <div class="card" id="bInv" hidden><div class="lab" id="bInvLab">Buono inviato all'ufficio</div><div id="bInvTxt" style="white-space:pre-line"></div></div>
 <button class="big" id="bComp">Compila il buono</button>
+<button type="button" class="sec" id="bCasa">Torna all'elenco dei buoni</button>
 </div>
 
 <form class="wrap" id="vComp" hidden novalidate>
@@ -145,6 +146,7 @@ textarea{padding:10px 12px;min-height:130px;resize:vertical}
 <div class="err" id="err" role="alert" hidden></div>
 <button type="submit" class="big" id="invia">Invia all'ufficio</button>
 <div class="note" id="salv"></div>
+<button type="button" class="sec" id="cCasa">Torna all'elenco dei buoni (la bozza resta salvata)</button>
 </form>
 
 <script src="zxing-reader.js"></script>
@@ -155,7 +157,9 @@ textarea{padding:10px 12px;min-height:130px;resize:vertical}
    - stesso accesso di BedoMaxTecnico (QR "BMCLOUD1|nome|email|password"): se il telefono l'ha gia', entra da solo
    - senza campo: elenco, bozze e foto restano nel telefono; l'invio parte da solo quando torna la linea
    ===================================================================== */
-const VERSIONE = '0.1.1';
+const VERSIONE = '0.1.2';
+// 0.1.2 (04/12/2026, BEDO "mancano i tasti per tornare alla home"): tasto in alto ben visibile ("I miei buoni" / "Torna al buono")
+// e tasto "Torna all'elenco dei buoni" in fondo al buono e alla compilazione. Aggiornamenti dell'app subito (sw senza copia vecchia).
 // 0.1.1 (04/12/2026, BEDO "inquadro il QR ma non succede nulla"): primo accesso con la fotocamera dal vivo (si inquadra e basta),
 // scritta di stato mentre legge, foto come riserva (letta anche rimpicciolita).
 // 0.1.0 (04/12/2026, BEDO): prima versione. Niente firma del cliente; foto senza limite; storico interventi;
@@ -232,13 +236,15 @@ function avviso(t) { $('avv').textContent = t || ''; $('avv').hidden = !t; }
 function mostra(v) {
   vista = v;
   for (const k of ['Accesso', 'Lista', 'Buono', 'Comp']) $('v' + k).hidden = k.toLowerCase() !== v;
-  $('back').hidden = v === 'lista' || v === 'accesso';
+  $('back').hidden = v === 'lista' || v === 'accesso'; $('back').textContent = v === 'comp' ? '‹ Torna al buono' : '‹ I miei buoni';
   if (v === 'accesso') { $('tit').textContent = 'BedoMaxBuono'; $('sub').textContent = 'Montanari Sicurcalor'; }
   else if (v === 'lista') { $('tit').textContent = 'I miei buoni'; $('sub').textContent = (cfg ? cfg.dispositivo + ' · ' : '') + buoni.length + ' buoni dall\'ufficio'; }
   else { $('tit').textContent = v === 'comp' ? 'Compila il buono' : (cur.cliente || 'Buono'); $('sub').textContent = 'Buono n. ' + (cur.numero_gat || '-') + ' · ' + dataIt(cur.data) + (cur.ora ? ' ore ' + cur.ora : ''); }
   window.scrollTo(0, 0);
 }
 $('back').onclick = () => mostra(vista === 'comp' ? 'buono' : 'lista');
+$('bCasa').onclick = () => mostra('lista');
+$('cCasa').onclick = () => { salvaBozza(); disegnaLista(); mostra('lista'); };
 const dataIt = d => { const p = String(d || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : (d || ''); };
 const oggi = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const bozza = id => mem.get('bozza:' + id, null);

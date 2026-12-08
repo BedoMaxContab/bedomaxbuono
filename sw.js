@@ -1,6 +1,6 @@
 // BedoMaxBuono - service worker: tiene l'app nel telefono per lavorare SENZA CAMPO.
 // Cambiare VERSIONE a ogni pubblicazione: i telefoni scaricano la nuova app al primo collegamento.
-const VERSIONE = 'bmbuono-0.1.1';
+const VERSIONE = 'bmbuono-0.1.2';
 const FILE = ['./', './index.html', './manifest.json', './zxing-reader.js', './zxing_reader.wasm',
               './icona-192.png', './icona-512.png', './icona-180.png'];
 
@@ -16,7 +16,7 @@ self.addEventListener('fetch', e => {
   if (u.origin !== location.origin || e.request.method !== 'GET') return;   // cloud: mai in cache
   // pagina: prima la rete (per prendere gli aggiornamenti), se non c'e' campo quella salvata
   if (e.request.mode === 'navigate') {
-    e.respondWith(fetch(e.request).then(r => { const c = r.clone(); caches.open(VERSIONE).then(k => k.put('./index.html', c)); return r; })
+    e.respondWith(fetch(e.request, {cache: 'no-store'}).then(r => { const c = r.clone(); caches.open(VERSIONE).then(k => k.put('./index.html', c)); return r; })
       .catch(() => caches.match('./index.html')));
     return;
   }
