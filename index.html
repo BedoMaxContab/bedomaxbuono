@@ -30,6 +30,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .mut{color:var(--mut);font-size:13px}
 .note{font-size:13px;color:var(--mut);text-align:center;padding:4px 10px}
 .avv{background:var(--att);color:var(--attink);font-size:14px;padding:10px 14px;text-align:center}
+.nuovo{display:block;width:100%;border:0;background:#1D5E36;color:#fff;font-size:15px;font-weight:700;padding:14px;text-align:center;min-height:50px}
 #lista{display:flex;flex-direction:column;gap:12px}
 .giorno{font-size:13px;font-weight:700;color:var(--mut);padding:4px 2px 0}
 .row{text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:5px;width:100%}
@@ -72,6 +73,7 @@ textarea{padding:10px 12px;min-height:130px;resize:vertical}
 <small id="sub"></small>
 </div>
 <div class="avv" id="avv" hidden></div>
+<button type="button" class="nuovo" id="nuovo" hidden></button>
 
 <div class="wrap" id="vAccesso" hidden>
 <div class="card">
@@ -88,6 +90,9 @@ textarea{padding:10px 12px;min-height:130px;resize:vertical}
 </div>
 
 <div class="wrap" id="vLista" hidden>
+<div class="card" id="cAvvisi" hidden><div id="avvTxt"></div>
+<div class="g2" id="avvTasti"><button type="button" class="pill" id="avvSi" aria-pressed="true">Sì, avvisami</button><button type="button" class="pill" id="avvNo">Non ora</button></div>
+<button type="button" class="sec" id="avvCap" hidden>Ho capito</button></div>
 <div id="lista"></div>
 <div class="note" id="vuoto" hidden>Nessun buono dall'ufficio per ora.</div>
 <button type="button" class="sec" id="aggiorna">Aggiorna</button>
@@ -159,7 +164,10 @@ textarea{padding:10px 12px;min-height:130px;resize:vertical}
    - stesso accesso di BedoMaxTecnico (QR "BMCLOUD1|nome|email|password"): se il telefono l'ha gia', entra da solo
    - senza campo: elenco, bozze e foto restano nel telefono; l'invio parte da solo quando torna la linea
    ===================================================================== */
-const VERSIONE = '0.1.4';
+const VERSIONE = '0.2.0';
+// 0.2.0 (09/12/2026, BEDO: "l'ufficio manda i buoni a Makkia ma lui non se ne accorge"): NOTIFICA sul telefono quando l'ufficio manda un buono
+// (al primo accesso chiede il permesso; toccando la notifica si apre il buono); con l'app aperta controlla i buoni nuovi ogni 5 minuti e
+// mostra una striscia verde in alto; il telefono dice al cloud quando ha scaricato il buono (l'ufficio vede "ricevuto alle ...").
 // 0.1.2 (04/12/2026, BEDO "mancano i tasti per tornare alla home"): tasto in alto ben visibile ("I miei buoni" / "Torna al buono")
 // e tasto "Torna all'elenco dei buoni" in fondo al buono e alla compilazione. Aggiornamenti dell'app subito (sw senza copia vecchia).
 // 0.1.1 (04/12/2026, BEDO "inquadro il QR ma non succede nulla"): primo accesso con la fotocamera dal vivo (si inquadra e basta),
@@ -268,7 +276,11 @@ function disegnaLista() {
     r.onclick = () => apri(b.id); L.append(r);
   });
   if (vista === 'lista') mostra('lista');
-  const u = mem.get('agg', 0); $('piede').textContent = (u ? 'Aggiornato alle ' + new Date(u).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'}) + ' · ' : '') + 'versione ' + VERSIONE;
+  piede();
+}
+function piede() {
+  const u = mem.get('agg', 0);
+  $('piede').textContent = (u ? 'Aggiornato alle ' + new Date(u).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'}) + ' · ' : '') + 'versione ' + VERSIONE + (avvStato ? ' · ' + avvStato : '');
 }
 function riepilogo(c) {
   const r = ['Lavoro: ' + (c.lav || '')];
@@ -405,6 +417,67 @@ $('vComp').addEventListener('submit', async e => {
   if (ok) { cur = null; vista = 'lista'; disegnaLista(); mostra('lista'); avviso('Buono inviato all\'ufficio. Grazie!'); } else apri(cur.id);
 });
 
+/* ---------- avvisi: notifica quando l'ufficio manda un buono (0.2.0) ---------- */
+const VAPID_PUB = 'BAK_pXxf9VlvjzkdMCpimKT_YLpZTAuiDvU2CPU64D9st-NWzBEfkBlJJ2maYU6GFvO8a6gU8HH6juuAkBJgQdc';      // chiave PUBBLICA delle notifiche (la privata sta solo nel cloud). Vuota = avvisi non attivi.
+const b64u = s => { const r = atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+const pushOk = () => !!VAPID_PUB && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const eIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const inHome = () => navigator.standalone === true || !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+let avvStato = '', nuovoId = null, daAprire = null;
+try { daAprire = new URLSearchParams(location.search).get('buono'); if (daAprire != null) history.replaceState(null, '', location.pathname); } catch (e) {}
+async function iscrivi() {
+  const reg = await navigator.serviceWorker.ready, opz = {userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUB)};
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    try { sub = await reg.pushManager.subscribe(opz); }
+    catch (e) { const v = await reg.pushManager.getSubscription(); if (!v) throw e; await v.unsubscribe(); sub = await reg.pushManager.subscribe(opz); }
+  }
+  const j = sub.toJSON(), fatto = mem.get('push', null);
+  if (fatto && fatto.e === j.endpoint && fatto.d === cfg.dispositivo && Date.now() - fatto.t < 86400000) return;
+  await sb('POST', 'rpc/buoni_push_salva', {p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_telefono: navigator.userAgent.slice(0, 180)});
+  mem.set('push', {e: j.endpoint, d: cfg.dispositivo, t: Date.now()});
+}
+function cartaAvvisi(txt, tasti, cap) { $('cAvvisi').hidden = !txt; $('avvTxt').textContent = txt || ''; $('avvTasti').hidden = !tasti; $('avvCap').hidden = !cap; }
+function statoAvvisi() {
+  if (!cfg) { cartaAvvisi(''); return; }
+  const zitto = Date.now() - mem.get('avvNo', 0) < 3 * 86400000;
+  if (!pushOk()) {
+    avvStato = '';
+    if (VAPID_PUB && eIOS && !inHome() && !zitto) cartaAvvisi('Su iPhone gli avvisi dei buoni nuovi arrivano solo se metti l\'app sulla schermata Home: tasto Condividi, poi «Aggiungi alla schermata Home» (serve iOS 16.4 o più). Poi apri l\'app dall\'icona.', false, true);
+    else cartaAvvisi('');
+    piede(); return;
+  }
+  const p = Notification.permission;
+  if (p === 'granted') {
+    cartaAvvisi(''); avvStato = 'avvisi attivi';
+    iscrivi().then(() => { avvStato = 'avvisi attivi'; }, e => { avvStato = 'avvisi NON attivi (' + (e.message || e.name || 'errore') + ')'; }).then(piede);
+  } else if (p === 'denied') {
+    avvStato = 'avvisi spenti';
+    cartaAvvisi(zitto ? '' : 'Gli avvisi dei buoni nuovi sono spenti su questo telefono. Per riceverli: Impostazioni del telefono, App, Chrome, Notifiche, e consenti questo sito.', false, true);
+  } else {
+    avvStato = 'avvisi non attivi';
+    cartaAvvisi(zitto ? '' : 'Vuoi essere avvisato quando l\'ufficio ti manda un buono?', true, false);
+  }
+  piede();
+}
+$('avvSi').onclick = async () => { try { await Notification.requestPermission(); } catch (e) {} statoAvvisi(); };
+$('avvNo').onclick = $('avvCap').onclick = () => { mem.set('avvNo', Date.now()); cartaAvvisi(''); };
+/* striscia verde in alto: buono nuovo arrivato mentre l'app e' aperta (riserva se la notifica non arriva) */
+function bannerNuovo(lista) {
+  const B = $('nuovo');
+  if (!lista || !lista.length) { B.hidden = true; nuovoId = null; return; }
+  const b = lista[0]; nuovoId = lista.length === 1 ? b.id : null;
+  B.textContent = lista.length === 1 ? 'Nuovo buono: ' + (b.cliente || '') + ' – ' + dataIt(b.data) + (b.ora ? ' ' + b.ora : '') + ' · tocca per aprirlo'
+    : lista.length + ' buoni nuovi dall\'ufficio · tocca per vederli';
+  B.hidden = false; try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+}
+$('nuovo').onclick = () => {
+  const id = nuovoId; bannerNuovo(null); if (vista === 'comp') salvaBozza();
+  if (id && buoni.find(b => b.id === id)) apri(id); else { disegnaLista(); mostra('lista'); }
+};
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.apri != null) { daAprire = e.data.apri; inviaCoda().then(scarica); } });
+setInterval(() => { if (cfg && !document.hidden && navigator.onLine && !inInvio) inviaCoda().then(scarica); }, 5 * 60000);
+
 /* ---------- scarico dei buoni ---------- */
 async function scarica() {
   if (!cfg) return;
@@ -412,8 +485,13 @@ async function scarica() {
     const d = await sb('GET', 'dispositivi?select=id,nome,stato');
     if (!d.length || d[0].stato !== 'attivo') { avviso('Questo telefono non è più autorizzato: chiedi all\'ufficio.'); return; }
     disp = {id: d[0].id, nome: d[0].nome}; mem.set('disp', disp);
-    buoni = await sb('GET', 'buoni_cell?select=id,data,ora,numero_gat,cliente,indirizzo,telefono,richiesta,riferimento,storico,stato,comp&order=data.asc,ora.asc');
+    buoni = await sb('GET', 'buoni_cell?select=id,data,ora,numero_gat,cliente,indirizzo,telefono,richiesta,riferimento,storico,stato,comp,scaricato_il&order=data.asc,ora.asc');
     mem.set('buoni', buoni); mem.set('agg', Date.now()); avviso('');
+    const visti = mem.get('visti', null), daFare = buoni.filter(b => b.stato === 'da_fare');
+    if (visti) { const n = daFare.filter(b => !visti.includes(b.id) && b.id !== daAprire); if (n.length) bannerNuovo(n); }
+    mem.set('visti', buoni.map(b => b.id));
+    const nonSegnati = daFare.filter(b => !b.scaricato_il).map(b => b.id);      // l'ufficio vede che il telefono li ha ricevuti
+    if (nonSegnati.length) sb('POST', 'rpc/buoni_cell_scaricati', {p_ids: nonSegnati}).catch(() => {});
   } catch (e) {
     if (e.accesso) { avviso('Accesso non riuscito: chiedi all\'ufficio un nuovo QR.'); }
     else if (!navigator.onLine || /Failed to fetch|abort|NetworkError|Load failed/i.test(e.message)) avviso('Senza linea: vedi i buoni salvati sul telefono.');
@@ -421,6 +499,10 @@ async function scarica() {
   }
   if (cur) { const n = buoni.find(b => b.id === cur.id); if (n) cur = n; }
   disegnaLista();
+  if (daAprire != null) {                    // arrivo dalla notifica: apre il buono
+    const id = daAprire; daAprire = null;
+    if (id && vista !== 'comp' && vista !== 'accesso' && buoni.find(b => b.id === id)) { if (nuovoId === id) bannerNuovo(null); apri(id); }
+  }
 }
 $('aggiorna').onclick = async () => { $('aggiorna').disabled = true; await inviaCoda(); await scarica(); $('aggiorna').disabled = false; };
 window.addEventListener('online', () => inviaCoda().then(scarica));
@@ -437,7 +519,7 @@ async function entra(testo) {
   if (!c) { qrStato(''); E.textContent = 'Questo non è il QR dei telefoni: serve quello dato dall\'ufficio (comincia con BMCLOUD1).'; E.hidden = false; return; }
   cfg = c; mem.set('sess', null);
   try { await sbToken(true); } catch (e) { cfg = null; qrStato(''); E.textContent = navigator.onLine ? 'Accesso rifiutato: questo QR non vale più, ne serve uno nuovo dall\'ufficio.' : 'Serve la linea per il primo accesso.'; E.hidden = false; return; }
-  mem.set('cfg', cfg); E.hidden = true; $('qrTesto').value = ''; mostra('lista'); scarica();
+  mem.set('cfg', cfg); E.hidden = true; $('qrTesto').value = ''; mostra('lista'); scarica(); statoAvvisi();
 }
 $('qrOk').onclick = () => entra($('qrTesto').value);
 let motore = null;
@@ -493,7 +575,7 @@ $('qrFile').addEventListener('change', async e => {
 
 /* ---------- avvio ---------- */
 if (!cfg) mostra('accesso');
-else { mostra('lista'); disegnaLista(); inviaCoda().then(scarica); }
+else { mostra('lista'); disegnaLista(); statoAvvisi(); inviaCoda().then(scarica); }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
