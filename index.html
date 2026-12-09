@@ -91,7 +91,7 @@ textarea{padding:10px 12px;min-height:130px;resize:vertical}
 
 <div class="wrap" id="vLista" hidden>
 <div class="card" id="cAvvisi" hidden><div id="avvTxt"></div>
-<div class="g2" id="avvTasti"><button type="button" class="pill" id="avvSi" aria-pressed="true">Sì, avvisami</button><button type="button" class="pill" id="avvNo">Non ora</button></div>
+<div id="avvTasti"><button type="button" class="big" id="avvSi">Attiva gli avvisi dei buoni</button></div>
 <button type="button" class="sec" id="avvCap" hidden>Ho capito</button></div>
 <div id="lista"></div>
 <div class="note" id="vuoto" hidden>Nessun buono dall'ufficio per ora.</div>
@@ -164,7 +164,10 @@ textarea{padding:10px 12px;min-height:130px;resize:vertical}
    - stesso accesso di BedoMaxTecnico (QR "BMCLOUD1|nome|email|password"): se il telefono l'ha gia', entra da solo
    - senza campo: elenco, bozze e foto restano nel telefono; l'invio parte da solo quando torna la linea
    ===================================================================== */
-const VERSIONE = '0.2.0';
+const VERSIONE = '0.2.1';
+// 0.2.1 (09/12/2026, BEDO: "l'avviso lo farei senza il consenso, e' stato chiesto da lui"): l'app non fa piu' la sua domanda; all'apertura chiede
+// subito il permesso del telefono (quello non si puo' saltare: lo mostra il telefono, basta toccare "Consenti" una volta). Se il telefono non lo
+// lascia chiedere da solo (iPhone) resta un solo tasto "Attiva gli avvisi dei buoni".
 // 0.2.0 (09/12/2026, BEDO: "l'ufficio manda i buoni a Makkia ma lui non se ne accorge"): NOTIFICA sul telefono quando l'ufficio manda un buono
 // (al primo accesso chiede il permesso; toccando la notifica si apre il buono); con l'app aperta controlla i buoni nuovi ogni 5 minuti e
 // mostra una striscia verde in alto; il telefono dice al cloud quando ha scaricato il buono (l'ufficio vede "ricevuto alle ...").
@@ -423,7 +426,7 @@ const b64u = s => { const r = atob((s + '='.repeat((4 - s.length % 4) % 4)).repl
 const pushOk = () => !!VAPID_PUB && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const eIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const inHome = () => navigator.standalone === true || !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
-let avvStato = '', nuovoId = null, daAprire = null;
+let avvStato = '', nuovoId = null, daAprire = null, avvProvato = false;
 try { daAprire = new URLSearchParams(location.search).get('buono'); if (daAprire != null) history.replaceState(null, '', location.pathname); } catch (e) {}
 async function iscrivi() {
   const reg = await navigator.serviceWorker.ready, opz = {userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUB)};
@@ -456,12 +459,15 @@ function statoAvvisi() {
     cartaAvvisi(zitto ? '' : 'Gli avvisi dei buoni nuovi sono spenti su questo telefono. Per riceverli: Impostazioni del telefono, App, Chrome, Notifiche, e consenti questo sito.', false, true);
   } else {
     avvStato = 'avvisi non attivi';
-    cartaAvvisi(zitto ? '' : 'Vuoi essere avvisato quando l\'ufficio ti manda un buono?', true, false);
+    if (!avvProvato) {                       // BEDO 09/12/2026: niente domanda dell'app, si chiede subito il permesso del telefono
+      avvProvato = true; cartaAvvisi('');
+      try { const q = Notification.requestPermission(); if (q && q.then) q.then(statoAvvisi, statoAvvisi); else setTimeout(statoAvvisi, 1500); } catch (e) { setTimeout(statoAvvisi, 0); }
+    } else cartaAvvisi('Per sapere subito quando l\'ufficio ti manda un buono tocca qui sotto e poi «Consenti».', true, false);
   }
   piede();
 }
 $('avvSi').onclick = async () => { try { await Notification.requestPermission(); } catch (e) {} statoAvvisi(); };
-$('avvNo').onclick = $('avvCap').onclick = () => { mem.set('avvNo', Date.now()); cartaAvvisi(''); };
+$('avvCap').onclick = () => { mem.set('avvNo', Date.now()); cartaAvvisi(''); };
 /* striscia verde in alto: buono nuovo arrivato mentre l'app e' aperta (riserva se la notifica non arriva) */
 function bannerNuovo(lista) {
   const B = $('nuovo');
