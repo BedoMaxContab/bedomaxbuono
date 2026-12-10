@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>BedoMaxBuono</title>
+<title>BedoMaxSpecialista</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1F3A5F">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Buoni">
+<meta name="apple-mobile-web-app-title" content="Specialista">
 <link rel="apple-touch-icon" href="icona-180.png">
 <style>
 /* BedoMaxBuono - buono di lavoro sul cellulare del tecnico (Montanari Sicurcalor).
@@ -197,7 +197,8 @@ textarea{padding:10px 12px;min-height:130px;resize:vertical}
    - stesso accesso di BedoMaxTecnico (QR "BMCLOUD1|nome|email|password"): se il telefono l'ha gia', entra da solo
    - senza campo: elenco, bozze e foto restano nel telefono; l'invio parte da solo quando torna la linea
    ===================================================================== */
-const VERSIONE = '0.3.0';
+const VERSIONE = '0.3.1';
+// 0.3.1 (10/12/2026, BEDO: "si confonde con BedoMaxBuoni"): l'app si chiama BedoMaxSpecialista (icona: "Specialista"). Indirizzo invariato.
 // 0.3.0 (10/12/2026, BEDO: "schedario e app tecnici il piu' possibile senza Claude"): tasto "Segnala un problema all'ufficio":
 // la segnalazione (testo + foto) va DIRETTA nello schedario dell'ufficio (cloud BedoMax, funzione sched_segnala), senza app Claude ne' GitHub.
 // Senza campo resta in coda sul telefono e parte da sola. "Le mie segnalazioni" mostra cosa ha deciso l'ufficio.
@@ -289,7 +290,7 @@ function mostra(v) {
   for (const k of ['Accesso', 'Lista', 'Buono', 'Comp', 'Segn', 'Mie']) $('v' + k).hidden = k.toLowerCase() !== v;
   $('back').hidden = v === 'lista' || v === 'accesso'; $('back').textContent = v === 'comp' ? '‹ Torna al buono' : '‹ I miei buoni';
   if (v === 'segn' || v === 'mie') { $('tit').textContent = v === 'segn' ? 'Segnala un problema' : 'Le mie segnalazioni'; $('sub').textContent = v === 'segn' ? 'Va diretta nello schedario dell\'ufficio' : 'Cosa ha deciso l\'ufficio'; window.scrollTo(0, 0); return; }
-  if (v === 'accesso') { $('tit').textContent = 'BedoMaxBuono'; $('sub').textContent = 'Montanari Sicurcalor'; }
+  if (v === 'accesso') { $('tit').textContent = 'BedoMaxSpecialista'; $('sub').textContent = 'Montanari Sicurcalor'; }
   else if (v === 'lista') { $('tit').textContent = 'I miei buoni'; $('sub').textContent = (cfg ? cfg.dispositivo + ' · ' : '') + buoni.length + ' buoni dall\'ufficio'; }
   else { $('tit').textContent = v === 'comp' ? 'Compila il buono' : (cur.cliente || 'Buono'); $('sub').textContent = 'Buono n. ' + (cur.numero_gat || '-') + ' · ' + dataIt(cur.data) + (cur.ora ? ' ore ' + cur.ora : ''); }
   window.scrollTo(0, 0);
