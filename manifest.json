@@ -1,7 +1,7 @@
 {
-  "name": "BedoMaxSpecialista",
-  "short_name": "Specialista",
-  "description": "App del tecnico: buoni, segnalazioni allo schedario (Montanari Sicurcalor)",
+  "name": "Buoni",
+  "short_name": "Buoni",
+  "description": "Buoni di lavoro del tecnico (Montanari Sicurcalor)",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>BedoMaxSpecialista</title>
+<title>Buoni</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1F3A5F">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Specialista">
+<meta name="apple-mobile-web-app-title" content="Buoni">
 <link rel="apple-touch-icon" href="icona-180.png">
 <style>
 /* BedoMaxBuono - buono di lavoro sul cellulare del tecnico (Montanari Sicurcalor).
@@ -164,7 +164,8 @@ textarea{padding:10px 12px;min-height:130px;resize:vertical}
    - stesso accesso di BedoMaxTecnico (QR "BMCLOUD1|nome|email|password"): se il telefono l'ha gia', entra da solo
    - senza campo: elenco, bozze e foto restano nel telefono; l'invio parte da solo quando torna la linea
    ===================================================================== */
-const VERSIONE = '0.5.0';
+const VERSIONE = '0.5.1';
+// 0.5.1 (10/12/2026, BEDO: "specialista per il cervello e buoni per l'app buoni" + nome dentro l'icona): app rinominata Buoni, scritta BUONI nell'icona.
 // 0.5.0 (10/12/2026, BEDO: "due app distinte: Cervello per chiedere informazioni e mandare segnalazioni, Specialista solo per i buoni
 // di lavoro con il minimo storico"): tolti i tasti Segnala / Le mie segnalazioni / Condomini e libretti (0.3.0-0.4.0). Nome BedoMaxSpecialista.
 // 0.2.1 (09/12/2026, BEDO: "l'avviso lo farei senza il consenso, e' stato chiesto da lui"): l'app non fa piu' la sua domanda; all'apertura chiede
@@ -254,7 +255,7 @@ function mostra(v) {
   vista = v;
   for (const k of ['Accesso', 'Lista', 'Buono', 'Comp']) $('v' + k).hidden = k.toLowerCase() !== v;
   $('back').hidden = v === 'lista' || v === 'accesso'; $('back').textContent = v === 'comp' ? '‹ Torna al buono' : '‹ I miei buoni';
-  if (v === 'accesso') { $('tit').textContent = 'BedoMaxSpecialista'; $('sub').textContent = 'Montanari Sicurcalor'; }
+  if (v === 'accesso') { $('tit').textContent = 'Buoni'; $('sub').textContent = 'Montanari Sicurcalor'; }
   else if (v === 'lista') { $('tit').textContent = 'I miei buoni'; $('sub').textContent = (cfg ? cfg.dispositivo + ' · ' : '') + buoni.length + ' buoni dall\'ufficio'; }
   else { $('tit').textContent = v === 'comp' ? 'Compila il buono' : (cur.cliente || 'Buono'); $('sub').textContent = 'Buono n. ' + (cur.numero_gat || '-') + ' · ' + dataIt(cur.data) + (cur.ora ? ' ore ' + cur.ora : ''); }
   window.scrollTo(0, 0);
