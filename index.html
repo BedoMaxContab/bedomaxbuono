@@ -63,14 +63,6 @@ textarea{padding:10px 12px;min-height:130px;resize:vertical}
 .add input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
 .box{background:var(--bg);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px}
 .err{color:#B42318;font-size:14px;font-weight:600}
-.segna{min-height:54px;border-radius:12px;border:0;background:#C2410C;color:#fff;font-size:17px;font-weight:700;width:100%}
-.ms{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
-.ms b{font-size:15px}
-details.sez{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:0 14px}
-details.sez summary{min-height:50px;display:flex;align-items:center;font-weight:700;cursor:pointer}
-details.sez pre{white-space:pre-wrap;word-break:break-word;font:14px/1.45 inherit;margin:0 0 14px}
-.lib{display:block;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;color:var(--acc);text-decoration:none;font-weight:600;word-break:break-word}
-.lib small{display:block;color:var(--mut);font-weight:400}
 @media (prefers-color-scheme:dark){.err{color:#FF9B8E}}
 </style>
 </head>
@@ -101,9 +93,6 @@ details.sez pre{white-space:pre-wrap;word-break:break-word;font:14px/1.45 inheri
 <div class="card" id="cAvvisi" hidden><div id="avvTxt"></div>
 <div id="avvTasti"><button type="button" class="big" id="avvSi">Attiva gli avvisi dei buoni</button></div>
 <button type="button" class="sec" id="avvCap" hidden>Ho capito</button></div>
-<button type="button" class="segna" id="sNuova">Segnala un problema all'ufficio</button>
-<button type="button" class="sec" id="sMie">Le mie segnalazioni</button>
-<button type="button" class="sec" id="cApri">Condomini e libretti</button>
 <div id="lista"></div>
 <div class="note" id="vuoto" hidden>Nessun buono dall'ufficio per ora.</div>
 <button type="button" class="sec" id="aggiorna">Aggiorna</button>
@@ -167,49 +156,6 @@ details.sez pre{white-space:pre-wrap;word-break:break-word;font:14px/1.45 inheri
 <button type="button" class="sec" id="cCasa">Torna all'elenco dei buoni (la bozza resta salvata)</button>
 </form>
 
-<form class="wrap" id="vSegn" hidden novalidate>
-<div class="card">
-<label class="lab" for="sCond">Condominio o cliente</label>
-<input type="text" id="sCond" list="sElenco" autocomplete="off" placeholder="Scrivi le prime lettere e scegli">
-<datalist id="sElenco"></datalist>
-<div class="mut" id="sCondNote">Scegli dall'elenco. Se non c'è, scrivilo lo stesso: l'ufficio lo mette nel faldone giusto.</div>
-</div>
-<div class="card">
-<label class="lab" for="sTesto">Cosa hai visto, cosa serve</label>
-<textarea id="sTesto" placeholder="es. vaso di espansione scarico, da sostituire"></textarea>
-<div class="mut">Per dettare tocca il microfono della tastiera. Orari, chiavi e codici NON vanno qui.</div>
-</div>
-<div class="card">
-<div class="lab">Foto <span id="sNFoto" style="font-weight:400;text-transform:none"></span></div>
-<div class="fg" id="sFoto"></div>
-<label class="add">+ Aggiungi foto<input type="file" id="sFile" accept="image/*" multiple></label>
-</div>
-<div class="err" id="sErr" role="alert" hidden></div>
-<button type="submit" class="big" id="sInvia">Invia la segnalazione</button>
-<button type="button" class="sec" id="sCasa">Torna ai buoni (resta salvata come bozza)</button>
-</form>
-
-<div class="wrap" id="vMie" hidden>
-<div id="mLista" style="display:flex;flex-direction:column;gap:10px"></div>
-<div class="note" id="mVuoto" hidden>Nessuna segnalazione inviata da questo telefono.</div>
-<button type="button" class="sec" id="mCasa">Torna ai buoni</button>
-</div>
-
-<div class="wrap" id="vCond" hidden>
-<div class="g2"><button type="button" class="pill" id="cModoC" aria-pressed="true">Condomini</button><button type="button" class="pill" id="cModoL" aria-pressed="false">Libretti e manuali</button></div>
-<input type="search" id="cCerca" placeholder="Cerca il condominio" autocomplete="off">
-<div id="cRis" style="display:flex;flex-direction:column;gap:8px"></div>
-<div class="note" id="cNota"></div>
-<button type="button" class="sec" id="cCasa">Torna ai buoni</button>
-</div>
-
-<div class="wrap" id="vScheda" hidden>
-<div id="kSez" style="display:flex;flex-direction:column;gap:10px"></div>
-<div class="note" id="kNota"></div>
-<button type="button" class="sec" id="kSegn">Segnala un problema per questo condominio</button>
-<button type="button" class="sec" id="kTorna">Torna alla ricerca</button>
-</div>
-
 <script src="zxing-reader.js"></script>
 <script>
 /* =====================================================================
@@ -218,13 +164,9 @@ details.sez pre{white-space:pre-wrap;word-break:break-word;font:14px/1.45 inheri
    - stesso accesso di BedoMaxTecnico (QR "BMCLOUD1|nome|email|password"): se il telefono l'ha gia', entra da solo
    - senza campo: elenco, bozze e foto restano nel telefono; l'invio parte da solo quando torna la linea
    ===================================================================== */
-const VERSIONE = '0.4.0';
-// 0.4.0 (10/12/2026, BEDO): parte "Condomini e libretti" in sola lettura, senza Claude: scheda del condominio (cose da sapere, orari, caldaie,
-// centrale, contabilizzazione, storico GAT) e ricerca dei libretti PDF. Dati nel cloud ogni notte dal PC (schede_condomini.py). Restano sul telefono per il senza campo.
-// 0.3.1 (10/12/2026, BEDO: "si confonde con BedoMaxBuoni"): l'app si chiama BedoMaxSpecialista (icona: "Specialista"). Indirizzo invariato.
-// 0.3.0 (10/12/2026, BEDO: "schedario e app tecnici il piu' possibile senza Claude"): tasto "Segnala un problema all'ufficio":
-// la segnalazione (testo + foto) va DIRETTA nello schedario dell'ufficio (cloud BedoMax, funzione sched_segnala), senza app Claude ne' GitHub.
-// Senza campo resta in coda sul telefono e parte da sola. "Le mie segnalazioni" mostra cosa ha deciso l'ufficio.
+const VERSIONE = '0.5.0';
+// 0.5.0 (10/12/2026, BEDO: "due app distinte: Cervello per chiedere informazioni e mandare segnalazioni, Specialista solo per i buoni
+// di lavoro con il minimo storico"): tolti i tasti Segnala / Le mie segnalazioni / Condomini e libretti (0.3.0-0.4.0). Nome BedoMaxSpecialista.
 // 0.2.1 (09/12/2026, BEDO: "l'avviso lo farei senza il consenso, e' stato chiesto da lui"): l'app non fa piu' la sua domanda; all'apertura chiede
 // subito il permesso del telefono (quello non si puo' saltare: lo mostra il telefono, basta toccare "Consenti" una volta). Se il telefono non lo
 // lascia chiedere da solo (iPhone) resta un solo tasto "Attiva gli avvisi dei buoni".
@@ -296,9 +238,9 @@ async function sb(metodo, percorso, corpo, giro) {
   if (!r.ok) { let m = ''; try { const j = await r.json(); m = j.message || j.msg || ''; } catch (e) {} throw new Error('cloud ' + r.status + (m ? ': ' + m : '')); }
   return r.json();
 }
-async function caricaFoto(percorso, blob, secchio) {
+async function caricaFoto(percorso, blob) {
   const tok = await sbToken(false);
-  const r = await fetch(SUPA + '/storage/v1/object/' + (secchio || 'buoni-foto') + '/' + percorso, {method: 'POST', cache: 'no-store',
+  const r = await fetch(SUPA + '/storage/v1/object/buoni-foto/' + percorso, {method: 'POST', cache: 'no-store',
     headers: {'apikey': SUPA_PUB, 'Authorization': 'Bearer ' + tok, 'Content-Type': 'image/jpeg'}, body: blob});
   if (r.ok) return;
   let j = {}; try { j = await r.json(); } catch (e) {}
@@ -310,17 +252,14 @@ async function caricaFoto(percorso, blob, secchio) {
 function avviso(t) { $('avv').textContent = t || ''; $('avv').hidden = !t; }
 function mostra(v) {
   vista = v;
-  for (const k of ['Accesso', 'Lista', 'Buono', 'Comp', 'Segn', 'Mie', 'Cond', 'Scheda']) $('v' + k).hidden = k.toLowerCase() !== v;
+  for (const k of ['Accesso', 'Lista', 'Buono', 'Comp']) $('v' + k).hidden = k.toLowerCase() !== v;
   $('back').hidden = v === 'lista' || v === 'accesso'; $('back').textContent = v === 'comp' ? '‹ Torna al buono' : '‹ I miei buoni';
-  if (v === 'cond') { $('tit').textContent = 'Condomini e libretti'; $('sub').textContent = 'Solo lettura · funziona anche senza campo'; window.scrollTo(0, 0); return; }
-  if (v === 'scheda') { window.scrollTo(0, 0); return; }
-  if (v === 'segn' || v === 'mie') { $('tit').textContent = v === 'segn' ? 'Segnala un problema' : 'Le mie segnalazioni'; $('sub').textContent = v === 'segn' ? 'Va diretta nello schedario dell\'ufficio' : 'Cosa ha deciso l\'ufficio'; window.scrollTo(0, 0); return; }
   if (v === 'accesso') { $('tit').textContent = 'BedoMaxSpecialista'; $('sub').textContent = 'Montanari Sicurcalor'; }
   else if (v === 'lista') { $('tit').textContent = 'I miei buoni'; $('sub').textContent = (cfg ? cfg.dispositivo + ' · ' : '') + buoni.length + ' buoni dall\'ufficio'; }
   else { $('tit').textContent = v === 'comp' ? 'Compila il buono' : (cur.cliente || 'Buono'); $('sub').textContent = 'Buono n. ' + (cur.numero_gat || '-') + ' · ' + dataIt(cur.data) + (cur.ora ? ' ore ' + cur.ora : ''); }
   window.scrollTo(0, 0);
 }
-$('back').onclick = () => { if (vista === 'segn') salvaSegn(); mostra(vista === 'comp' ? 'buono' : vista === 'scheda' ? 'cond' : 'lista'); };
+$('back').onclick = () => mostra(vista === 'comp' ? 'buono' : 'lista');
 $('bCasa').onclick = () => mostra('lista');
 $('cCasa').onclick = () => { salvaBozza(); disegnaLista(); mostra('lista'); };
 const dataIt = d => { const p = String(d || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : (d || ''); };
@@ -469,7 +408,6 @@ async function inviaCoda() {
   if (inInvio || !cfg || !navigator.onLine) return; inInvio = true; let fatti = 0;
   try { for (const b of buoni) { const z = bozza(b.id); if (b.stato !== 'inviato' && z && z.daInviare) { try { await inviaBuono(b.id); fatti++; } catch (e) { if (/non e' piu' da fare/.test(e.message)) { z.daInviare = false; mem.set('bozza:' + b.id, z); } } } } }
   finally { inInvio = false; }
-  fatti += await inviaSegnCoda();
   if (fatti) await scarica();
 }
 $('vComp').addEventListener('submit', async e => {
@@ -557,7 +495,6 @@ async function scarica() {
     disp = {id: d[0].id, nome: d[0].nome}; mem.set('disp', disp);
     buoni = await sb('GET', 'buoni_cell?select=id,data,ora,numero_gat,cliente,indirizzo,telefono,richiesta,riferimento,storico,stato,comp,scaricato_il&order=data.asc,ora.asc');
     mem.set('buoni', buoni); mem.set('agg', Date.now()); avviso('');
-    if (Date.now() - mem.get('faldAgg', 0) > 6 * 3600e3) sb('POST', 'rpc/sched_faldoni_tecnico', {}).then(f => { mem.set('faldoni', f); mem.set('faldAgg', Date.now()); elencoFaldoni(); }).catch(() => {});
     const visti = mem.get('visti', null), daFare = buoni.filter(b => b.stato === 'da_fare');
     if (visti) { const n = daFare.filter(b => !visti.includes(b.id) && b.id !== daAprire); if (n.length) bannerNuovo(n); }
     mem.set('visti', buoni.map(b => b.id));
@@ -643,139 +580,6 @@ $('qrFile').addEventListener('change', async e => {
     qrStato('QR letto, entro…'); await entra(testo); if (cfg) qrStato('');
   } catch (x) { qrStato(''); E.textContent = 'Non riesco a leggere il QR (' + (x.message || x) + '): incolla il codice qui sotto.'; E.hidden = false; }
 });
-
-/* ---------- segnalazioni allo schedario (0.3.0) ---------- */
-let sg = null;                               // bozza in corso {cond, testo, foto:[chiavi idb]}
-const sgVuota = () => ({cond: '', testo: '', foto: []});
-function elencoFaldoni() {
-  const D = $('sElenco'); D.textContent = '';
-  for (const f of mem.get('faldoni', [])) { const o = document.createElement('option'); o.value = f.nome; if (f.indirizzo) o.label = f.indirizzo; D.append(o); }
-}
-function salvaSegn() { if (sg) { sg.cond = $('sCond').value; sg.testo = $('sTesto').value; mem.set('segBozza', sg); } }
-function trovaFaldone(nome) {
-  const n = String(nome || '').trim().toLowerCase(); if (!n) return null;
-  const f = mem.get('faldoni', []).find(x => x.nome.toLowerCase() === n); return f ? f.id : null;
-}
-async function disegnaSegnFoto() {
-  const g = $('sFoto'); g.textContent = '';
-  for (let i = 0; i < sg.foto.length; i++) {
-    const k = sg.foto[i], fig = el('figure'), im = el('img'); im.alt = 'Foto ' + (i + 1);
-    try { const b = await fotoPrendi(k); if (b) im.src = URL.createObjectURL(b); } catch (e) {}
-    const x = el('button', null, '×'); x.type = 'button'; x.setAttribute('aria-label', 'Togli la foto ' + (i + 1));
-    x.onclick = () => { sg.foto = sg.foto.filter(q => q !== k); fotoTogli(k).catch(() => {}); disegnaSegnFoto(); salvaSegn(); };
-    fig.append(im, x); g.append(fig);
-  }
-  $('sNFoto').textContent = sg.foto.length ? '· ' + sg.foto.length : '';
-}
-$('sNuova').onclick = () => {
-  sg = Object.assign(sgVuota(), mem.get('segBozza', null) || {}); if (!Array.isArray(sg.foto)) sg.foto = [];
-  $('sCond').value = sg.cond || ''; $('sTesto').value = sg.testo || ''; $('sErr').hidden = true;
-  elencoFaldoni(); disegnaSegnFoto(); mostra('segn');
-};
-$('sCasa').onclick = () => { salvaSegn(); mostra('lista'); };
-$('sCond').addEventListener('input', salvaSegn); $('sTesto').addEventListener('input', salvaSegn);
-$('sFile').addEventListener('change', async e => {
-  const files = [...e.target.files]; e.target.value = '';
-  for (const f of files) { try { const b = await riduci(f), k = 'segn/' + Date.now() + '-' + Math.random().toString(36).slice(2, 7); await fotoMetti(k, b); sg.foto.push(k); } catch (x) {} }
-  disegnaSegnFoto(); salvaSegn();
-});
-async function inviaSegn(s) {                // carica le foto, poi la segnalazione. Si puo' ripetere senza doppioni.
-  if (!disp) throw new Error('telefono non ancora riconosciuto');
-  const foto = [];
-  for (let i = 0; i < s.foto.length; i++) {
-    const b = await fotoPrendi(s.foto[i]); if (!b) continue;
-    const percorso = 'app/' + disp.id + '/' + s.id + '-' + (i + 1) + '.jpg';
-    await caricaFoto(percorso, b, 'schedario'); foto.push({percorso, didascalia: ''});
-  }
-  await sb('POST', 'rpc/sched_segnala', {p_id: s.id, p_faldone: s.faldone, p_condominio: s.cond, p_testo: s.testo, p_foto: foto});
-  for (const k of s.foto) fotoTogli(k).catch(() => {});
-}
-async function inviaSegnCoda() {
-  let coda = mem.get('segCoda', []), fatti = 0;
-  for (const s of coda.slice()) {
-    try { await inviaSegn(s); fatti++; coda = mem.get('segCoda', []).filter(x => x.id !== s.id); mem.set('segCoda', coda); }
-    catch (e) { if (/vuota|non valido/.test(e.message)) { coda = mem.get('segCoda', []).filter(x => x.id !== s.id); mem.set('segCoda', coda); } }
-  }
-  segnPiede(); return fatti;
-}
-function segnPiede() { const n = mem.get('segCoda', []).length; $('sMie').textContent = 'Le mie segnalazioni' + (n ? ' · ' + n + ' da inviare' : ''); }
-$('vSegn').addEventListener('submit', async e => {
-  e.preventDefault(); salvaSegn(); const E = $('sErr');
-  if (!sg.cond.trim()) { E.textContent = 'Scrivi il condominio o il cliente.'; E.hidden = false; return; }
-  if (!sg.testo.trim() && !sg.foto.length) { E.textContent = 'Scrivi cosa hai visto o aggiungi una foto.'; E.hidden = false; return; }
-  E.hidden = true;
-  const s = {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), faldone: trovaFaldone(sg.cond), cond: sg.cond.trim(), testo: sg.testo.trim(), foto: sg.foto.slice()};
-  mem.set('segCoda', mem.get('segCoda', []).concat([s])); mem.del('segBozza'); sg = null;
-  const B = $('sInvia'); B.disabled = true; B.textContent = 'Invio…';
-  let ok = false;
-  try { if (!navigator.onLine) throw new Error('senza linea'); await inviaSegnCoda(); ok = !mem.get('segCoda', []).some(x => x.id === s.id); } catch (x) {}
-  B.disabled = false; B.textContent = 'Invia la segnalazione'; segnPiede(); mostra('lista');
-  avviso(ok ? 'Segnalazione arrivata nello schedario dell\'ufficio. Grazie!' : 'Senza linea: la segnalazione è salvata e parte da sola appena torna il campo.');
-});
-const STATI = {nuova: 'Arrivata, da vedere', in_carico: 'Presa in carico', avvisato_amm: 'Avvisato l\'amministratore', prev_da_fare: 'Preventivo da fare',
-  prev_attesa: 'Preventivo fatto, in attesa', pezzo_attesa: 'Pezzo ordinato', chiusa: 'Chiusa'};
-$('sMie').onclick = async () => {
-  mostra('mie'); const L = $('mLista'); L.textContent = '';
-  const coda = mem.get('segCoda', []);
-  for (const s of coda) { const c = el('div', 'ms'); c.append(el('span', 'chip att', 'Da inviare (senza linea)'), el('b', null, s.cond), el('div', null, s.testo)); L.append(c); }
-  let lista = mem.get('mie', []);
-  try { lista = await sb('POST', 'rpc/sched_mie_segnalazioni', {}); mem.set('mie', lista); } catch (e) { L.append(el('div', 'note', 'Senza linea: mostro l\'ultimo elenco salvato.')); }
-  for (const s of lista) {
-    const c = el('div', 'ms'), st = STATI[s.stato] || s.stato;
-    c.append(el('span', 'chip' + (s.stato === 'chiusa' ? ' ok' : s.stato === 'nuova' ? '' : ' att'), st + (s.esito ? ' · ' + s.esito : '') + (s.stato_da ? ' (' + s.stato_da + ')' : '')),
-      el('b', null, s.faldone + ' · ' + dataIt(s.data)), el('div', null, s.testo || ''), el('div', 'mut', s.foto ? s.foto + ' foto' : ''));
-    L.append(c);
-  }
-  $('mVuoto').hidden = !!(coda.length || lista.length);
-};
-$('mCasa').onclick = () => mostra('lista');
-elencoFaldoni(); segnPiede();
-
-/* ---------- condomini e libretti, sola lettura (0.4.0) ---------- */
-let modoC = 'c', schedaId = null;
-const normC = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-function cerca() {
-  const q = normC($('cCerca').value), R = $('cRis'); R.textContent = '';
-  if (modoC === 'c') {
-    const f = mem.get('faldoni', []).filter(x => !q || q.split(' ').every(p => normC(x.nome + ' ' + x.indirizzo).includes(p))).slice(0, 60);
-    f.forEach(x => { const b = el('button', 'row'); b.type = 'button'; b.append(el('b', null, x.nome), el('span', 'mut', x.indirizzo || ''));
-      if (mem.get('scheda:' + x.id, null)) b.append(el('span', 'chip ok', 'salvata sul telefono'));
-      b.onclick = () => apriScheda(x); R.append(b); });
-    $('cNota').textContent = mem.get('faldoni', []).length ? (f.length ? '' : 'Nessun condominio con questo nome.') : 'Elenco non ancora scaricato: serve la linea una volta.';
-  } else {
-    const L = mem.get('libretti', null);
-    if (!L) { $('cNota').textContent = 'Elenco dei libretti non ancora scaricato: serve la linea una volta.'; return; }
-    if (q.length < 2) { $('cNota').textContent = 'Scrivi marca o modello (es. "ferroli pegasus"). ' + L.length + ' libretti.'; return; }
-    const r = L.filter(x => q.split(' ').every(p => normC(x.n + ' ' + x.c).includes(p))).slice(0, 40);
-    r.forEach(x => { const a = el('a', 'lib', x.n); a.href = x.u; a.target = '_blank'; a.rel = 'noopener'; if (x.c) a.append(el('small', null, x.c)); R.append(a); });
-    $('cNota').textContent = r.length ? (r.length === 40 ? 'Primi 40: scrivi di più per restringere.' : '') : 'Nessun libretto trovato.';
-  }
-}
-async function scaricaLibretti(forza) {
-  if (!forza && Date.now() - mem.get('libAgg', 0) < 24 * 3600e3 && mem.get('libretti', null)) return;
-  try { const r = await sb('GET', 'schede_varie?chiave=eq.libretti&select=dati,aggiornata'); if (r.length) { mem.set('libretti', r[0].dati); mem.set('libAgg', Date.now()); } } catch (e) {}
-}
-function modo(m) { modoC = m; $('cModoC').setAttribute('aria-pressed', String(m === 'c')); $('cModoL').setAttribute('aria-pressed', String(m === 'l'));
-  $('cCerca').placeholder = m === 'c' ? 'Cerca il condominio' : 'Cerca il libretto (marca, modello)'; $('cCerca').value = ''; cerca(); }
-$('cApri').onclick = () => { mostra('cond'); modo('c'); scaricaLibretti(false).then(() => { if (modoC === 'l') cerca(); });
-  if (!mem.get('faldoni', []).length) sb('POST', 'rpc/sched_faldoni_tecnico', {}).then(f => { mem.set('faldoni', f); mem.set('faldAgg', Date.now()); elencoFaldoni(); cerca(); }).catch(() => {}); };
-$('cModoC').onclick = () => modo('c'); $('cModoL').onclick = () => modo('l');
-$('cCerca').addEventListener('input', cerca);
-$('cCasa').onclick = () => mostra('lista'); $('kTorna').onclick = () => mostra('cond');
-function disegnaScheda(f, s) {
-  const K = $('kSez'); K.textContent = '';
-  const sez = s && Array.isArray(s.sezioni) ? s.sezioni : [];
-  sez.forEach((x, i) => { const d = el('details', 'sez'); if (i === 0 || /Orari/.test(x.t)) d.open = true; d.append(el('summary', null, x.t), el('pre', null, x.x)); K.append(d); });
-  $('kNota').textContent = s ? (sez.length ? 'Aggiornata il ' + new Date(s.aggiornata).toLocaleDateString('it-IT') + (s.locale ? ' · copia salvata sul telefono' : '') : 'Per questo condominio non c\'è ancora niente di scritto.') : 'Senza linea e non ancora salvata sul telefono.';
-}
-async function apriScheda(f) {
-  schedaId = f.id; $('tit').textContent = f.nome; $('sub').textContent = f.indirizzo || ''; mostra('scheda');
-  const loc = mem.get('scheda:' + f.id, null); disegnaScheda(f, loc ? Object.assign({locale: true}, loc) : null);
-  try { const r = await sb('GET', 'schede_condomini?faldone_id=eq.' + f.id + '&select=sezioni,aggiornata');
-    const s = r.length ? r[0] : {sezioni: [], aggiornata: new Date().toISOString()};
-    mem.set('scheda:' + f.id, s); if (schedaId === f.id) disegnaScheda(f, s); } catch (e) {}
-}
-$('kSegn').onclick = () => { const f = mem.get('faldoni', []).find(x => x.id === schedaId); $('sNuova').onclick(); if (f) { $('sCond').value = f.nome; salvaSegn(); } };
 
 /* ---------- avvio ---------- */
 if (!cfg) mostra('accesso');
