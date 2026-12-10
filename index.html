@@ -66,6 +66,11 @@ textarea{padding:10px 12px;min-height:130px;resize:vertical}
 .segna{min-height:54px;border-radius:12px;border:0;background:#C2410C;color:#fff;font-size:17px;font-weight:700;width:100%}
 .ms{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
 .ms b{font-size:15px}
+details.sez{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:0 14px}
+details.sez summary{min-height:50px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+details.sez pre{white-space:pre-wrap;word-break:break-word;font:14px/1.45 inherit;margin:0 0 14px}
+.lib{display:block;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;color:var(--acc);text-decoration:none;font-weight:600;word-break:break-word}
+.lib small{display:block;color:var(--mut);font-weight:400}
 @media (prefers-color-scheme:dark){.err{color:#FF9B8E}}
 </style>
 </head>
@@ -98,6 +103,7 @@ textarea{padding:10px 12px;min-height:130px;resize:vertical}
 <button type="button" class="sec" id="avvCap" hidden>Ho capito</button></div>
 <button type="button" class="segna" id="sNuova">Segnala un problema all'ufficio</button>
 <button type="button" class="sec" id="sMie">Le mie segnalazioni</button>
+<button type="button" class="sec" id="cApri">Condomini e libretti</button>
 <div id="lista"></div>
 <div class="note" id="vuoto" hidden>Nessun buono dall'ufficio per ora.</div>
 <button type="button" class="sec" id="aggiorna">Aggiorna</button>
@@ -189,6 +195,21 @@ textarea{padding:10px 12px;min-height:130px;resize:vertical}
 <button type="button" class="sec" id="mCasa">Torna ai buoni</button>
 </div>
 
+<div class="wrap" id="vCond" hidden>
+<div class="g2"><button type="button" class="pill" id="cModoC" aria-pressed="true">Condomini</button><button type="button" class="pill" id="cModoL" aria-pressed="false">Libretti e manuali</button></div>
+<input type="search" id="cCerca" placeholder="Cerca il condominio" autocomplete="off">
+<div id="cRis" style="display:flex;flex-direction:column;gap:8px"></div>
+<div class="note" id="cNota"></div>
+<button type="button" class="sec" id="cCasa">Torna ai buoni</button>
+</div>
+
+<div class="wrap" id="vScheda" hidden>
+<div id="kSez" style="display:flex;flex-direction:column;gap:10px"></div>
+<div class="note" id="kNota"></div>
+<button type="button" class="sec" id="kSegn">Segnala un problema per questo condominio</button>
+<button type="button" class="sec" id="kTorna">Torna alla ricerca</button>
+</div>
+
 <script src="zxing-reader.js"></script>
 <script>
 /* =====================================================================
@@ -197,7 +218,9 @@ textarea{padding:10px 12px;min-height:130px;resize:vertical}
    - stesso accesso di BedoMaxTecnico (QR "BMCLOUD1|nome|email|password"): se il telefono l'ha gia', entra da solo
    - senza campo: elenco, bozze e foto restano nel telefono; l'invio parte da solo quando torna la linea
    ===================================================================== */
-const VERSIONE = '0.3.1';
+const VERSIONE = '0.4.0';
+// 0.4.0 (10/12/2026, BEDO): parte "Condomini e libretti" in sola lettura, senza Claude: scheda del condominio (cose da sapere, orari, caldaie,
+// centrale, contabilizzazione, storico GAT) e ricerca dei libretti PDF. Dati nel cloud ogni notte dal PC (schede_condomini.py). Restano sul telefono per il senza campo.
 // 0.3.1 (10/12/2026, BEDO: "si confonde con BedoMaxBuoni"): l'app si chiama BedoMaxSpecialista (icona: "Specialista"). Indirizzo invariato.
 // 0.3.0 (10/12/2026, BEDO: "schedario e app tecnici il piu' possibile senza Claude"): tasto "Segnala un problema all'ufficio":
 // la segnalazione (testo + foto) va DIRETTA nello schedario dell'ufficio (cloud BedoMax, funzione sched_segnala), senza app Claude ne' GitHub.
@@ -287,15 +310,17 @@ async function caricaFoto(percorso, blob, secchio) {
 function avviso(t) { $('avv').textContent = t || ''; $('avv').hidden = !t; }
 function mostra(v) {
   vista = v;
-  for (const k of ['Accesso', 'Lista', 'Buono', 'Comp', 'Segn', 'Mie']) $('v' + k).hidden = k.toLowerCase() !== v;
+  for (const k of ['Accesso', 'Lista', 'Buono', 'Comp', 'Segn', 'Mie', 'Cond', 'Scheda']) $('v' + k).hidden = k.toLowerCase() !== v;
   $('back').hidden = v === 'lista' || v === 'accesso'; $('back').textContent = v === 'comp' ? '‹ Torna al buono' : '‹ I miei buoni';
+  if (v === 'cond') { $('tit').textContent = 'Condomini e libretti'; $('sub').textContent = 'Solo lettura · funziona anche senza campo'; window.scrollTo(0, 0); return; }
+  if (v === 'scheda') { window.scrollTo(0, 0); return; }
   if (v === 'segn' || v === 'mie') { $('tit').textContent = v === 'segn' ? 'Segnala un problema' : 'Le mie segnalazioni'; $('sub').textContent = v === 'segn' ? 'Va diretta nello schedario dell\'ufficio' : 'Cosa ha deciso l\'ufficio'; window.scrollTo(0, 0); return; }
   if (v === 'accesso') { $('tit').textContent = 'BedoMaxSpecialista'; $('sub').textContent = 'Montanari Sicurcalor'; }
   else if (v === 'lista') { $('tit').textContent = 'I miei buoni'; $('sub').textContent = (cfg ? cfg.dispositivo + ' · ' : '') + buoni.length + ' buoni dall\'ufficio'; }
   else { $('tit').textContent = v === 'comp' ? 'Compila il buono' : (cur.cliente || 'Buono'); $('sub').textContent = 'Buono n. ' + (cur.numero_gat || '-') + ' · ' + dataIt(cur.data) + (cur.ora ? ' ore ' + cur.ora : ''); }
   window.scrollTo(0, 0);
 }
-$('back').onclick = () => { if (vista === 'segn') salvaSegn(); mostra(vista === 'comp' ? 'buono' : 'lista'); };
+$('back').onclick = () => { if (vista === 'segn') salvaSegn(); mostra(vista === 'comp' ? 'buono' : vista === 'scheda' ? 'cond' : 'lista'); };
 $('bCasa').onclick = () => mostra('lista');
 $('cCasa').onclick = () => { salvaBozza(); disegnaLista(); mostra('lista'); };
 const dataIt = d => { const p = String(d || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : (d || ''); };
@@ -705,6 +730,52 @@ $('sMie').onclick = async () => {
 };
 $('mCasa').onclick = () => mostra('lista');
 elencoFaldoni(); segnPiede();
+
+/* ---------- condomini e libretti, sola lettura (0.4.0) ---------- */
+let modoC = 'c', schedaId = null;
+const normC = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+function cerca() {
+  const q = normC($('cCerca').value), R = $('cRis'); R.textContent = '';
+  if (modoC === 'c') {
+    const f = mem.get('faldoni', []).filter(x => !q || q.split(' ').every(p => normC(x.nome + ' ' + x.indirizzo).includes(p))).slice(0, 60);
+    f.forEach(x => { const b = el('button', 'row'); b.type = 'button'; b.append(el('b', null, x.nome), el('span', 'mut', x.indirizzo || ''));
+      if (mem.get('scheda:' + x.id, null)) b.append(el('span', 'chip ok', 'salvata sul telefono'));
+      b.onclick = () => apriScheda(x); R.append(b); });
+    $('cNota').textContent = mem.get('faldoni', []).length ? (f.length ? '' : 'Nessun condominio con questo nome.') : 'Elenco non ancora scaricato: serve la linea una volta.';
+  } else {
+    const L = mem.get('libretti', null);
+    if (!L) { $('cNota').textContent = 'Elenco dei libretti non ancora scaricato: serve la linea una volta.'; return; }
+    if (q.length < 2) { $('cNota').textContent = 'Scrivi marca o modello (es. "ferroli pegasus"). ' + L.length + ' libretti.'; return; }
+    const r = L.filter(x => q.split(' ').every(p => normC(x.n + ' ' + x.c).includes(p))).slice(0, 40);
+    r.forEach(x => { const a = el('a', 'lib', x.n); a.href = x.u; a.target = '_blank'; a.rel = 'noopener'; if (x.c) a.append(el('small', null, x.c)); R.append(a); });
+    $('cNota').textContent = r.length ? (r.length === 40 ? 'Primi 40: scrivi di più per restringere.' : '') : 'Nessun libretto trovato.';
+  }
+}
+async function scaricaLibretti(forza) {
+  if (!forza && Date.now() - mem.get('libAgg', 0) < 24 * 3600e3 && mem.get('libretti', null)) return;
+  try { const r = await sb('GET', 'schede_varie?chiave=eq.libretti&select=dati,aggiornata'); if (r.length) { mem.set('libretti', r[0].dati); mem.set('libAgg', Date.now()); } } catch (e) {}
+}
+function modo(m) { modoC = m; $('cModoC').setAttribute('aria-pressed', String(m === 'c')); $('cModoL').setAttribute('aria-pressed', String(m === 'l'));
+  $('cCerca').placeholder = m === 'c' ? 'Cerca il condominio' : 'Cerca il libretto (marca, modello)'; $('cCerca').value = ''; cerca(); }
+$('cApri').onclick = () => { mostra('cond'); modo('c'); scaricaLibretti(false).then(() => { if (modoC === 'l') cerca(); });
+  if (!mem.get('faldoni', []).length) sb('POST', 'rpc/sched_faldoni_tecnico', {}).then(f => { mem.set('faldoni', f); mem.set('faldAgg', Date.now()); elencoFaldoni(); cerca(); }).catch(() => {}); };
+$('cModoC').onclick = () => modo('c'); $('cModoL').onclick = () => modo('l');
+$('cCerca').addEventListener('input', cerca);
+$('cCasa').onclick = () => mostra('lista'); $('kTorna').onclick = () => mostra('cond');
+function disegnaScheda(f, s) {
+  const K = $('kSez'); K.textContent = '';
+  const sez = s && Array.isArray(s.sezioni) ? s.sezioni : [];
+  sez.forEach((x, i) => { const d = el('details', 'sez'); if (i === 0 || /Orari/.test(x.t)) d.open = true; d.append(el('summary', null, x.t), el('pre', null, x.x)); K.append(d); });
+  $('kNota').textContent = s ? (sez.length ? 'Aggiornata il ' + new Date(s.aggiornata).toLocaleDateString('it-IT') + (s.locale ? ' · copia salvata sul telefono' : '') : 'Per questo condominio non c\'è ancora niente di scritto.') : 'Senza linea e non ancora salvata sul telefono.';
+}
+async function apriScheda(f) {
+  schedaId = f.id; $('tit').textContent = f.nome; $('sub').textContent = f.indirizzo || ''; mostra('scheda');
+  const loc = mem.get('scheda:' + f.id, null); disegnaScheda(f, loc ? Object.assign({locale: true}, loc) : null);
+  try { const r = await sb('GET', 'schede_condomini?faldone_id=eq.' + f.id + '&select=sezioni,aggiornata');
+    const s = r.length ? r[0] : {sezioni: [], aggiornata: new Date().toISOString()};
+    mem.set('scheda:' + f.id, s); if (schedaId === f.id) disegnaScheda(f, s); } catch (e) {}
+}
+$('kSegn').onclick = () => { const f = mem.get('faldoni', []).find(x => x.id === schedaId); $('sNuova').onclick(); if (f) { $('sCond').value = f.nome; salvaSegn(); } };
 
 /* ---------- avvio ---------- */
 if (!cfg) mostra('accesso');
